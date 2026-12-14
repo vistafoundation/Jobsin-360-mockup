@@ -2,6 +2,20 @@ export type PortfolioTheme = "dark" | "light";
 
 export type PortfolioTemplate = "lukas" | "roberth" | "classic" | "seb";
 
+export type ResumeTemplate =
+  | "classic"
+  | "modern"
+  | "executive"
+  | "minimal"
+  | "creative";
+
+export type PortfolioAddon =
+  | "default"
+  | "teacher"
+  | "digital-marketing"
+  | "animation"
+  | "hr";
+
 export type DashboardSection =
   | "my-profile"
   | "update-profile"
@@ -55,11 +69,15 @@ export interface VideoEntry {
 export interface ProfileData {
   // 1. Professional Details
   fullName: string;
+  country: string;
+  state: string;
+  city: string;
+  pinCode: string;
   location: string;
   isAdultConfirmed: boolean;
   designation: string;
   qualification: string;
-  workExperienceType: "Fresher" | "Experienced";
+  workExperienceType: "Fresher" | "Experienced" | "";
   totalExperience: string;
   yearsCount: number;
   currentCompany: string;

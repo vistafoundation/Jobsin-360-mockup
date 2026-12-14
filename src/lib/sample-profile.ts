@@ -33,6 +33,10 @@ export const SAMPLE_SECONDARY_VIDEOS: [VideoEntry, VideoEntry] = [
 
 export const SAMPLE_PROFILE_DATA: ProfileData = {
   fullName: "Aarav Menon",
+  country: "India",
+  state: "Karnataka",
+  city: "Bengaluru",
+  pinCode: "560068",
   location: "Bengaluru, Karnataka",
   isAdultConfirmed: true,
   designation: "Full Stack Product Engineer & Educator",
@@ -184,11 +188,15 @@ export const SAMPLE_PROFILE_DATA: ProfileData = {
 
 export const EMPTY_PROFILE_DATA: ProfileData = {
   fullName: "",
+  country: "",
+  state: "",
+  city: "",
+  pinCode: "",
   location: "",
   isAdultConfirmed: false,
   designation: "",
   qualification: "",
-  workExperienceType: "Experienced",
+  workExperienceType: "",
   totalExperience: "",
   yearsCount: 0,
   currentCompany: "",
@@ -224,27 +232,24 @@ export function calculateProfileCompletion(profile: ProfileData): {
   percent: number;
   isComplete: boolean;
 } {
-  const checks = [
+  const mandatoryChecks = [
     Boolean(profile.fullName.trim()),
-    Boolean(profile.location.trim()),
+    Boolean(profile.country.trim()),
+    Boolean(profile.state.trim()),
+    Boolean(profile.city.trim()),
+    Boolean(profile.pinCode.trim()),
     profile.isAdultConfirmed,
     Boolean(profile.designation.trim()),
     Boolean(profile.qualification.trim()),
-    Boolean(profile.totalExperience.trim()),
+    profile.workExperienceType === "Fresher" ||
+      profile.workExperienceType === "Experienced",
     profile.skills.length > 0,
-    Boolean(profile.summary.trim()),
     Boolean(profile.primaryVideo),
+    profile.secondaryVideos.some(Boolean),
   ];
-  const filled = checks.filter(Boolean).length;
-  const percent = Math.round((filled / checks.length) * 100);
-  const mandatoryComplete =
-    Boolean(profile.fullName.trim()) &&
-    Boolean(profile.location.trim()) &&
-    profile.isAdultConfirmed &&
-    Boolean(profile.designation.trim()) &&
-    Boolean(profile.qualification.trim()) &&
-    Boolean(profile.totalExperience.trim()) &&
-    profile.skills.length > 0;
+  const filled = mandatoryChecks.filter(Boolean).length;
+  const percent = Math.round((filled / mandatoryChecks.length) * 100);
+  const mandatoryComplete = mandatoryChecks.every(Boolean);
   return { percent, isComplete: mandatoryComplete };
 }
 

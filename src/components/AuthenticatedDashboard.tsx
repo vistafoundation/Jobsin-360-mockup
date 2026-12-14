@@ -1,15 +1,19 @@
 "use client";
 
 import { DashboardShell } from "@/components/DashboardShell";
+import { MyCoursesView } from "@/components/MyCoursesView";
 import { PortfolioView } from "@/components/PortfolioView";
 import { ProfileUpdateView } from "@/components/ProfileUpdateView";
+import { SettingsView } from "@/components/SettingsView";
 import { SAMPLE_PROFILE_DATA } from "@/lib/sample-profile";
 import type { DemoAccount } from "@/types/auth";
 import type {
   DashboardSection,
+  PortfolioAddon,
   PortfolioTemplate,
   PortfolioTheme,
   ProfileData,
+  ResumeTemplate,
 } from "@/types/profile";
 import { useState } from "react";
 
@@ -29,6 +33,13 @@ export function AuthenticatedDashboard({
   const [portfolioTemplate, setPortfolioTemplate] =
     useState<PortfolioTemplate>("lukas");
   const [portfolioTheme, setPortfolioTheme] = useState<PortfolioTheme>("dark");
+  const [portfolioAddon, setPortfolioAddon] =
+    useState<PortfolioAddon>("default");
+  const [resumeTemplate, setResumeTemplate] =
+    useState<ResumeTemplate>("classic");
+  const [profileVisibility, setProfileVisibility] = useState<
+    "Private" | "Public"
+  >("Private");
   const [searchQuery, setSearchQuery] = useState("");
   const [credits, setCredits] = useState(120);
 
@@ -54,6 +65,10 @@ export function AuthenticatedDashboard({
       profile={profile}
       searchQuery={searchQuery}
       credits={credits}
+      profileVisibility={profileVisibility}
+      portfolioAddon={portfolioAddon}
+      onProfileVisibilityChange={setProfileVisibility}
+      onPortfolioAddonChange={setPortfolioAddon}
       onSearchChange={setSearchQuery}
       onSelectSection={(next) => {
         if (next === "update-profile") {
@@ -69,8 +84,10 @@ export function AuthenticatedDashboard({
           profile={profile}
           template={portfolioTemplate}
           theme={portfolioTheme}
+          addon={portfolioAddon}
           onTemplateChange={setPortfolioTemplate}
           onThemeChange={setPortfolioTheme}
+          onAddonChange={setPortfolioAddon}
           onEditProfile={() => openProfileUpdate(1)}
           onOpenResume={() => openProfileUpdate(3)}
         />
@@ -81,12 +98,42 @@ export function AuthenticatedDashboard({
           key={profileStep}
           profile={profile}
           initialStep={profileStep}
+          portfolioTemplate={portfolioTemplate}
+          portfolioTheme={portfolioTheme}
+          portfolioAddon={portfolioAddon}
+          resumeTemplate={resumeTemplate}
+          onResumeTemplateChange={setResumeTemplate}
+          onTemplateChange={setPortfolioTemplate}
+          onThemeChange={setPortfolioTheme}
+          onAddonChange={setPortfolioAddon}
           onChange={setProfile}
           onOpenPortfolio={() => setSection("my-profile")}
         />
       )}
 
-      {section !== "my-profile" && section !== "update-profile" && (
+      {section === "settings" && (
+        <SettingsView
+          profile={profile}
+          credits={credits}
+          profileVisibility={profileVisibility}
+          onProfileVisibilityChange={setProfileVisibility}
+          onSelectSection={setSection}
+          onSignOut={onSignOut}
+        />
+      )}
+
+      {section === "my-courses" && (
+        <MyCoursesView
+          profile={profile}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+      )}
+
+      {section !== "my-profile" &&
+        section !== "update-profile" &&
+        section !== "settings" &&
+        section !== "my-courses" && (
         <div className="mx-auto max-w-5xl p-6">
           <div className="rounded-[20px] border border-[#dce6e3] bg-white p-7 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">

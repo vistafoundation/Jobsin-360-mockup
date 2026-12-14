@@ -22,8 +22,14 @@ import {
   type Template1NavIconId,
   VideoIcon,
 } from "@/components/Template1Icons";
-import { formatDuration } from "@/lib/sample-profile";
+import {
+  getPortfolioAddonTokens,
+  PORTFOLIO_ADDONS,
+  type PortfolioAddonThemeTokens,
+} from "@/lib/portfolio-addons";
+import { EMPTY_PROFILE_DATA, formatDuration } from "@/lib/sample-profile";
 import type {
+  PortfolioAddon,
   PortfolioTemplate,
   PortfolioTheme,
   ProfileData,
@@ -54,8 +60,10 @@ interface PortfolioViewProps {
   profile: ProfileData;
   template: PortfolioTemplate;
   theme: PortfolioTheme;
+  addon?: PortfolioAddon;
   onTemplateChange: (template: PortfolioTemplate) => void;
   onThemeChange: (theme: PortfolioTheme) => void;
+  onAddonChange?: (addon: PortfolioAddon) => void;
   onEditProfile: () => void;
   onOpenResume: () => void;
 }
@@ -64,22 +72,28 @@ function SectionPill({
   icon,
   label,
   isDark,
+  addonTokens,
 }: {
   icon: ReactNode;
   label: string;
   isDark: boolean;
+  addonTokens?: PortfolioAddonThemeTokens;
 }) {
   return (
     <div
       className={`mb-6 inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-xs font-semibold tracking-wider transition-colors ${
-        isDark
+        addonTokens
+          ? addonTokens.pillClass
+          : isDark
           ? "border-[#4b4d55] bg-[#161b22]/85 text-[#e6edf3]"
           : "border-[#d4e0dc] bg-white/95 text-[#183638] shadow-[0_2px_10px_rgba(15,45,50,0.04)]"
       }`}
     >
       <span
         className={`flex h-6 w-6 items-center justify-center rounded-full ${
-          isDark
+          addonTokens
+            ? addonTokens.pillIconClass
+            : isDark
             ? "bg-[#3c8ef7]/15 text-[#67abff]"
             : "bg-[#176b5b]/12 text-[#176b5b]"
         }`}
@@ -133,9 +147,11 @@ function AnimatedCount({
 function HeroDesignationReveal({
   text,
   isDark,
+  addonTokens,
 }: {
   text: string;
   isDark: boolean;
+  addonTokens?: PortfolioAddonThemeTokens;
 }) {
   const [count, setCount] = useState(0);
 
@@ -154,7 +170,9 @@ function HeroDesignationReveal({
     <span className="inline">
       <span
         className={`pf-gradient-text bg-clip-text text-transparent ${
-          isDark
+          addonTokens
+            ? addonTokens.heroTextGradient
+            : isDark
             ? "bg-gradient-to-r from-[#e6edf3] via-[#9fd0ff] to-[#e6edf3]"
             : "bg-gradient-to-r from-[#183638] via-[#176b5b] to-[#183638]"
         }`}
@@ -164,7 +182,11 @@ function HeroDesignationReveal({
       <span
         aria-hidden="true"
         className={`pf-cursor ml-0.5 inline-block font-light ${
-          isDark ? "text-[#3c8ef7]" : "text-[#176b5b]"
+          addonTokens
+            ? addonTokens.accentText
+            : isDark
+            ? "text-[#3c8ef7]"
+            : "text-[#176b5b]"
         }`}
       >
         |
@@ -201,7 +223,7 @@ function EmptySectionBox({
 }) {
   return (
     <div
-      className={`rounded-[20px] border border-dashed p-6 text-center ${
+      className={`pf-empty-box rounded-[20px] border border-dashed p-6 text-center ${
         isDark
           ? "border-[#30363d] bg-[#161b22]/60 text-[#8b949e]"
           : "border-[#cbd5e1] bg-white/70 text-[#64748b]"
@@ -224,15 +246,18 @@ function EmptySectionBox({
 }
 
 export function PortfolioView({
-  profile,
+  profile: rawProfile,
   template,
   theme,
+  addon = "default",
   onTemplateChange,
   onThemeChange,
   onEditProfile,
   onOpenResume,
 }: PortfolioViewProps) {
   const isDark = theme === "dark";
+  const activeAddon = addon;
+  const profile = activeAddon === "default" ? rawProfile : EMPTY_PROFILE_DATA;
   const [expandedJourneyId, setExpandedJourneyId] = useState<string>(
     profile.journey[0]?.id ?? ""
   );
@@ -318,7 +343,7 @@ export function PortfolioView({
       window.removeEventListener("scroll", handleScroll);
       window.cancelAnimationFrame(rafId);
     };
-  }, [template]);
+  }, [template, activeAddon]);
 
   useEffect(() => {
     if (
@@ -375,28 +400,9 @@ export function PortfolioView({
     }`;
   }
 
-  const canvasClass = isDark
-    ? template === "roberth"
-      ? "bg-[#090c1a] text-[#e6edf7]"
-      : template === "classic"
-      ? "bg-[#111827] text-[#f3f4f6]"
-      : template === "seb"
-      ? "bg-[#11213c] text-white"
-      : "bg-[#0d1117] text-[#e6edf3]"
-    : template === "roberth"
-    ? "bg-[#f4f7fb] text-[#0f172a]"
-    : template === "classic"
-    ? "bg-white text-[#111827]"
-    : template === "seb"
-    ? "bg-[#FCF6F5] text-[#0e2431]"
-    : "bg-[#f4f7f6] text-[#183638]";
-  const cardBorder = isDark ? "border-[#4b4d55]" : "border-[#d4e0dc]";
-  const cardSurface = isDark ? "bg-[#0d1117]" : "bg-white";
-  const mutedText = isDark ? "text-[#8b949e]" : "text-[#5f7471]";
-  const accentText = isDark ? "text-[#3c8ef7]" : "text-[#176b5b]";
-  const ctaGradient = isDark
-    ? "bg-gradient-to-r from-[#1b5fd1] to-[#3c8ef7] shadow-[0_0_24px_rgba(60,142,247,0.35)] hover:shadow-[0_0_32px_rgba(60,142,247,0.55)]"
-    : "bg-gradient-to-r from-[#115447] to-[#176b5b] shadow-[0_6px_20px_rgba(23,107,91,0.28)] hover:shadow-[0_8px_28px_rgba(23,107,91,0.42)]";
+  const addonTokens = getPortfolioAddonTokens(activeAddon, isDark, template);
+  const { canvasClass, cardBorder, cardSurface, mutedText, accentText, ctaGradient } =
+    addonTokens;
 
   const secondaryVideos = profile.secondaryVideos.filter(
     (v): v is NonNullable<typeof v> => Boolean(v)
@@ -406,7 +412,7 @@ export function PortfolioView({
     <div
       className={`min-h-[calc(100vh-61px)] transition-colors duration-300 ${canvasClass}`}
     >
-      {/* Top Portfolio Bar: Choose Template (< Template 1, 2, 3 >) + Light / Dark Theme + Quick Actions */}
+      {/* Top Portfolio Bar: Choose Template + Light/Dark + Profession Style Add-ons */}
       <div
         className={`border-b px-4 py-3 sm:px-8 ${
           isDark
@@ -415,12 +421,10 @@ export function PortfolioView({
         }`}
       >
         <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3">
-          {/* Choose Template Carousel (< Template 1, 2, 3 >) */}
+          {/* Choose Template Carousel (< Template 1, 2, 3, 4 >) */}
           <div className="flex flex-wrap items-center gap-2.5">
             <span
-              className={`text-xs font-bold uppercase tracking-wider ${
-                isDark ? "text-[#67abff]" : "text-[#176b5b]"
-              }`}
+              className={`text-xs font-bold uppercase tracking-wider ${accentText}`}
             >
               Choose Template:
             </span>
@@ -450,11 +454,7 @@ export function PortfolioView({
               <button
                 type="button"
                 onClick={() => stepTemplate(1)}
-                className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition ${
-                  isDark
-                    ? "bg-[#3c8ef7] text-white"
-                    : "bg-[#176b5b] text-white"
-                }`}
+                className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition ${addonTokens.topActiveChip}`}
                 title="Click to switch to next template"
               >
                 {currentTemplateMeta.label}
@@ -474,7 +474,7 @@ export function PortfolioView({
               </button>
             </div>
 
-            {/* Direct 1, 2, 3 Quick Selectors */}
+            {/* Direct 1, 2, 3, 4 Quick Selectors */}
             <div className="flex items-center gap-1">
               {PORTFOLIO_TEMPLATES.map((t, idx) => {
                 const active = t.id === template;
@@ -487,9 +487,7 @@ export function PortfolioView({
                     title={t.label}
                     className={`h-6 min-w-6 cursor-pointer rounded-full px-2 text-[11px] font-bold transition ${
                       active
-                        ? isDark
-                          ? "bg-[#3c8ef7] text-white"
-                          : "bg-[#176b5b] text-white"
+                        ? addonTokens.topActiveChip
                         : isDark
                         ? "border border-[#30363d] text-[#8b949e] hover:text-white"
                         : "border border-[#cbdad7] bg-white text-[#5f7471] hover:text-[#183638]"
@@ -518,7 +516,7 @@ export function PortfolioView({
                 onClick={() => onThemeChange("light")}
                 className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
                   !isDark
-                    ? "bg-[#176b5b] text-white shadow-sm"
+                    ? `${addonTokens.topActiveChip} shadow-sm`
                     : "text-[#8b949e] hover:text-white"
                 }`}
               >
@@ -529,7 +527,7 @@ export function PortfolioView({
                 onClick={() => onThemeChange("dark")}
                 className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
                   isDark
-                    ? "bg-[#3c8ef7] text-white shadow-sm"
+                    ? `${addonTokens.topActiveChip} shadow-sm`
                     : "text-[#5f7471] hover:text-[#183638]"
                 }`}
               >
@@ -542,8 +540,8 @@ export function PortfolioView({
               onClick={onOpenResume}
               className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                 isDark
-                  ? "border-[#4b4d55] text-[#e6edf3] hover:border-[#3c8ef7] hover:text-[#3c8ef7]"
-                  : "border-[#cbdad7] bg-white text-[#183638] hover:border-[#176b5b]"
+                  ? "border-[#4b4d55] text-[#e6edf3] hover:border-white/50"
+                  : "border-[#cbdad7] bg-white text-[#183638] hover:border-[#183638]/40"
               }`}
             >
               📄 AI Resume
@@ -552,11 +550,7 @@ export function PortfolioView({
             <button
               type="button"
               onClick={onEditProfile}
-              className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-white transition ${
-                isDark
-                  ? "bg-[#1b5fd1] hover:bg-[#3c8ef7]"
-                  : "bg-[#176b5b] hover:bg-[#115447]"
-              }`}
+              className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-white transition ${addonTokens.topActiveChip}`}
             >
               ✏️ Update Profile
             </button>
@@ -564,6 +558,46 @@ export function PortfolioView({
         </div>
       </div>
 
+      <div
+        className="pf-addon-root"
+        data-portfolio-addon={activeAddon}
+        data-portfolio-theme={theme}
+      >
+      {activeAddon !== "default" && (
+        <section
+          aria-label="Domain portfolio theme banner"
+          className="px-4 pt-5 sm:px-8"
+        >
+          <div
+            className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4 rounded-2xl px-6 py-4 text-white shadow-md"
+            style={{ background: addonTokens.bannerGradient }}
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-2xl backdrop-blur-sm">
+                {PORTFOLIO_ADDONS.find((a) => a.id === activeAddon)?.icon}
+              </span>
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/80">
+                  Specialized Domain Portfolio
+                </div>
+                <div className={`text-lg font-bold sm:text-xl ${addonTokens.headingFont}`}>
+                  {PORTFOLIO_ADDONS.find((a) => a.id === activeAddon)?.label} Edition
+                </div>
+                <div className="text-xs text-white/85">
+                  {addonTokens.bannerSubtitle}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="cursor-pointer rounded-full bg-white/20 px-4 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/30"
+            >
+              + Add {PORTFOLIO_ADDONS.find((a) => a.id === activeAddon)?.label} Details
+            </button>
+          </div>
+        </section>
+      )}
       {template === "roberth" ? (
         <PortfolioRoberthTemplate
           profile={profile}
@@ -591,11 +625,7 @@ export function PortfolioView({
         {/* Live Scroll Reading Progress Bar */}
         <div className="sticky top-0 z-20 h-[3px] w-full bg-transparent">
           <div
-            className={`h-full transition-[width] duration-150 ease-out ${
-              isDark
-                ? "bg-gradient-to-r from-[#1b5fd1] via-[#3c8ef7] to-[#7cc0ff] shadow-[0_0_12px_rgba(60,142,247,0.7)]"
-                : "bg-gradient-to-r from-[#115447] via-[#176b5b] to-[#27a88e] shadow-[0_0_10px_rgba(23,107,91,0.45)]"
-            }`}
+            className={`h-full transition-[width] duration-150 ease-out ${addonTokens.progressGradient}`}
             style={{ width: `${scrollProgress}%` }}
           />
         </div>
@@ -606,14 +636,10 @@ export function PortfolioView({
           className="pointer-events-none absolute inset-0 overflow-hidden"
         >
           <div
-            className={`pf-orb-a absolute -left-24 top-20 h-80 w-80 rounded-full blur-[90px] ${
-              isDark ? "bg-[#3c8ef7]/12" : "bg-[#176b5b]/10"
-            }`}
+            className={`pf-orb-a absolute -left-24 top-20 h-80 w-80 rounded-full blur-[90px] ${addonTokens.orbA}`}
           />
           <div
-            className={`pf-orb-b absolute -right-24 top-[42%] h-96 w-96 rounded-full blur-[110px] ${
-              isDark ? "bg-[#1b5fd1]/12" : "bg-[#22a087]/10"
-            }`}
+            className={`pf-orb-b absolute -right-24 top-[42%] h-96 w-96 rounded-full blur-[110px] ${addonTokens.orbB}`}
           />
         </div>
 
@@ -621,10 +647,25 @@ export function PortfolioView({
       <div className="relative mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:flex lg:items-start lg:gap-6 xl:gap-10 2xl:gap-14">
         {/* LEFT STICKY PROFILE CARD (#website-profile) */}
         <aside
-          className={`pf-animate-fade-up mx-auto w-full max-w-[440px] shrink-0 rounded-[24px] border p-7 transition-shadow duration-300 hover:shadow-xl lg:sticky lg:top-24 lg:mx-0 lg:w-[290px] xl:w-[330px] 2xl:w-[370px] xl:p-8 ${cardBorder} ${cardSurface}`}
+          className={`pf-animate-fade-up mx-auto w-full max-w-[440px] shrink-0 border p-7 transition-shadow duration-300 hover:shadow-xl lg:sticky lg:top-24 lg:mx-0 lg:w-[290px] xl:w-[330px] 2xl:w-[370px] xl:p-8 ${addonTokens.cardRadius} ${addonTokens.sidebarExtra} ${cardBorder} ${cardSurface}`}
         >
           <div className="text-center">
-            <h1 className="text-2xl font-bold tracking-tight">
+            {activeAddon !== "default" && (
+              <div
+                className={`mb-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${addonTokens.badgeBgText}`}
+              >
+                <span>
+                  {PORTFOLIO_ADDONS.find((a) => a.id === activeAddon)?.icon}
+                </span>
+                <span>
+                  {PORTFOLIO_ADDONS.find((a) => a.id === activeAddon)?.label}{" "}
+                  Style
+                </span>
+              </div>
+            )}
+            <h1
+              className={`text-2xl font-bold tracking-tight ${addonTokens.headingFont}`}
+            >
               {profile.fullName.trim() || (
                 <span className={mutedText}>Your Name</span>
               )}
@@ -636,11 +677,9 @@ export function PortfolioView({
             )}
           </div>
 
-          {/* Square Portrait (#website-profile-picture) */}
+          {/* Portrait (#website-profile-picture) */}
           <div
-            className={`group relative my-7 flex aspect-square w-full items-center justify-center overflow-hidden rounded-[24px] ${
-              isDark ? "bg-[#161e28]" : "bg-[#e8f1ee]"
-            }`}
+            className={`group relative my-7 flex aspect-square w-full items-center justify-center overflow-hidden ${addonTokens.portraitShape} ${addonTokens.portraitBg}`}
           >
             {profile.photoDataUrl ? (
               <img
@@ -651,11 +690,7 @@ export function PortfolioView({
             ) : initials ? (
               <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
                 <div
-                  className={`flex h-24 w-24 items-center justify-center rounded-full text-3xl font-extrabold transition-transform duration-300 group-hover:scale-105 ${
-                    isDark
-                      ? "bg-[#3c8ef7]/20 text-[#3c8ef7]"
-                      : "bg-[#176b5b]/15 text-[#176b5b]"
-                  }`}
+                  className={`flex h-24 w-24 items-center justify-center rounded-full text-3xl font-extrabold transition-transform duration-300 group-hover:scale-105 ${addonTokens.initialsChip}`}
                 >
                   {initials}
                 </div>
@@ -699,11 +734,7 @@ export function PortfolioView({
                 rel="noopener noreferrer"
                 aria-label="Website"
                 title="Website"
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-1 ${
-                  isDark
-                    ? "border-[#4b4d55] text-[#8b949e] hover:border-[#3c8ef7] hover:bg-[#3c8ef7]/10 hover:text-[#67abff] hover:shadow-[0_0_20px_rgba(60,142,247,0.3)]"
-                    : "border-[#cbdad7] text-[#5f7471] hover:border-[#176b5b] hover:bg-[#e8f5ef] hover:text-[#176b5b] hover:shadow-md"
-                }`}
+                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-1 ${addonTokens.socialHover}`}
               >
                 <GlobeIcon className="h-[18px] w-[18px]" />
               </a>
@@ -713,11 +744,7 @@ export function PortfolioView({
                 href={`mailto:${profile.email}`}
                 aria-label="Email"
                 title="Send Email"
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-1 ${
-                  isDark
-                    ? "border-[#4b4d55] text-[#8b949e] hover:border-[#3c8ef7] hover:bg-[#3c8ef7]/10 hover:text-[#67abff] hover:shadow-[0_0_20px_rgba(60,142,247,0.3)]"
-                    : "border-[#cbdad7] text-[#5f7471] hover:border-[#176b5b] hover:bg-[#e8f5ef] hover:text-[#176b5b] hover:shadow-md"
-                }`}
+                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-1 ${addonTokens.socialHover}`}
               >
                 <ContactIcon className="h-[18px] w-[18px]" />
               </a>
@@ -741,7 +768,9 @@ export function PortfolioView({
           <section id="pf-home" className="pf-animate-fade-up scroll-mt-24 pt-2">
             {firstName || profile.designation.trim() ? (
               <>
-                <h2 className="text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl xl:text-[62px]">
+                <h2
+                  className={`text-4xl font-bold leading-[1.12] tracking-tight sm:text-5xl xl:text-[62px] ${addonTokens.headingFont}`}
+                >
                   <span className="pf-word-pop inline-block">
                     Hi there, I&apos;m
                   </span>{" "}
@@ -750,11 +779,7 @@ export function PortfolioView({
                     className="pf-word-pop relative inline-block transition-transform duration-300 hover:-translate-y-0.5"
                   >
                     <span
-                      className={`pf-gradient-text bg-clip-text text-transparent ${
-                        isDark
-                          ? "bg-gradient-to-r from-[#3c8ef7] via-[#9fd0ff] to-[#3c8ef7]"
-                          : "bg-gradient-to-r from-[#115447] via-[#20a388] to-[#115447]"
-                      }`}
+                      className={`pf-gradient-text bg-clip-text text-transparent ${addonTokens.heroGradient}`}
                     >
                       {firstName || "there"}
                     </span>
@@ -767,7 +792,7 @@ export function PortfolioView({
                     >
                       <path
                         d="M3 10C58 2 142 2 217 9"
-                        stroke={isDark ? "#3c8ef7" : "#176b5b"}
+                        stroke={addonTokens.accentHex}
                         strokeWidth="4"
                         strokeLinecap="round"
                         className="pf-stroke-draw"
@@ -786,6 +811,7 @@ export function PortfolioView({
                         key={profile.designation.trim()}
                         text={profile.designation.trim()}
                         isDark={isDark}
+                        addonTokens={addonTokens}
                       />
                     </>
                   )}
@@ -986,6 +1012,7 @@ export function PortfolioView({
               icon={<StatsIcon className="h-3.5 w-3.5" />}
               label="STATISTICS"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-10 text-3xl font-bold sm:text-4xl">
               A few <span className={accentText}>numbers</span>
@@ -1059,6 +1086,7 @@ export function PortfolioView({
               icon={<AboutIcon className="h-3.5 w-3.5" />}
               label="ABOUT ME"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               A bit <span className={accentText}>about me</span>
@@ -1098,6 +1126,7 @@ export function PortfolioView({
               icon={<JourneyIcon className="h-3.5 w-3.5" />}
               label="MY JOURNEY"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               Education &amp; <span className={accentText}>Experience</span>
@@ -1222,6 +1251,7 @@ export function PortfolioView({
               icon={<CompaniesIcon className="h-3.5 w-3.5" />}
               label="ORGANIZATIONS"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               Organizations I have{" "}
@@ -1286,6 +1316,7 @@ export function PortfolioView({
               icon={<ExpertiseIcon className="h-3.5 w-3.5" />}
               label="MY EXPERTISE"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               My <span className={accentText}>expertise</span> &amp; skill stack
@@ -1374,6 +1405,7 @@ export function PortfolioView({
               icon={<ProjectsIcon className="h-3.5 w-3.5" />}
               label="PORTFOLIO"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               My featured <span className={accentText}>projects</span>
@@ -1462,6 +1494,7 @@ export function PortfolioView({
               icon={<AchievementsIcon className="h-3.5 w-3.5" />}
               label="ACHIEVEMENTS & TESTIMONIALS"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               Milestones &amp; <span className={accentText}>feedback</span>
@@ -1605,6 +1638,7 @@ export function PortfolioView({
               icon={<ContactIcon className="h-3.5 w-3.5" />}
               label="CONTACT"
               isDark={isDark}
+              addonTokens={addonTokens}
             />
             <h2 className="mb-8 text-3xl font-bold sm:text-4xl">
               Let&apos;s <span className={accentText}>work together</span>
@@ -1705,9 +1739,7 @@ export function PortfolioView({
                 onClick={() => scrollToSection(item.id)}
                 className={`group relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-all duration-300 ${
                   active
-                    ? isDark
-                      ? "pf-nav-pulse-dark scale-105 bg-gradient-to-br from-[#1b5fd1] to-[#3c8ef7] text-white"
-                      : "pf-nav-pulse scale-105 bg-gradient-to-br from-[#115447] to-[#1f8a75] text-white"
+                    ? `${isDark ? "pf-nav-pulse-dark" : "pf-nav-pulse"} scale-105 ${addonTokens.topActiveChip}`
                     : isDark
                     ? "text-[#8b949e] hover:scale-110 hover:bg-[#1e293b] hover:text-[#67abff]"
                     : "text-[#5f7471] hover:scale-110 hover:bg-[#e8f5ef] hover:text-[#176b5b]"
@@ -1761,9 +1793,7 @@ export function PortfolioView({
               onClick={() => scrollToSection(item.id)}
               className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all duration-300 ${
                 active
-                  ? isDark
-                    ? "scale-105 bg-gradient-to-br from-[#1b5fd1] to-[#3c8ef7] text-white"
-                    : "scale-105 bg-gradient-to-br from-[#115447] to-[#1f8a75] text-white"
+                  ? `scale-105 ${addonTokens.topActiveChip}`
                   : isDark
                   ? "text-[#8b949e] hover:bg-[#1e293b] hover:text-[#67abff]"
                   : "text-[#5f7471] hover:bg-[#e8f5ef] hover:text-[#176b5b]"
@@ -1851,6 +1881,7 @@ export function PortfolioView({
       )}
       </>
       )}
+      </div>
     </div>
   );
 }

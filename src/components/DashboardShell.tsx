@@ -1,13 +1,22 @@
 "use client";
 
 import React, { useState } from "react";
-import type { DashboardSection, ProfileData } from "@/types/profile";
+import { PORTFOLIO_ADDONS } from "@/lib/portfolio-addons";
+import type {
+  DashboardSection,
+  PortfolioAddon,
+  ProfileData,
+} from "@/types/profile";
 
 interface DashboardShellProps {
   activeSection: DashboardSection;
   profile: ProfileData;
   searchQuery: string;
   credits: number;
+  profileVisibility?: "Private" | "Public";
+  portfolioAddon?: PortfolioAddon;
+  onProfileVisibilityChange?: (visibility: "Private" | "Public") => void;
+  onPortfolioAddonChange?: (addon: PortfolioAddon) => void;
   onSearchChange: (q: string) => void;
   onSelectSection: (section: DashboardSection) => void;
   onBuyCredits: () => void;
@@ -20,6 +29,10 @@ export function DashboardShell({
   profile,
   searchQuery,
   credits,
+  profileVisibility = "Private",
+  portfolioAddon = "default",
+  onProfileVisibilityChange,
+  onPortfolioAddonChange,
   onSearchChange,
   onSelectSection,
   onBuyCredits,
@@ -28,6 +41,7 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [domainsOpen, setDomainsOpen] = useState(false);
 
   const initials = (profile.fullName || "User")
     .trim()
@@ -292,9 +306,43 @@ export function DashboardShell({
             </div>
           </div>
 
-          {/* Row 2 on Mobile / Right Side on Desktop: Credits + Buy Credits + Notifications + Avatar */}
-          <div className="flex w-full items-center justify-between gap-2 md:w-auto md:shrink-0 md:justify-end md:gap-2.5">
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          {/* Row 2 on Mobile / Right Side on Desktop: Visibility + Credits + Buy Credits + Notifications + Avatar */}
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:shrink-0 md:justify-end md:gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+              {onProfileVisibilityChange && (
+                <div
+                  role="group"
+                  aria-label="Profile visibility"
+                  className="inline-flex shrink-0 items-center rounded-lg border border-[#cbdad7] bg-[#f4f8f7] p-0.5 text-[11px] font-semibold sm:text-xs"
+                >
+                  {(["Public", "Private"] as const).map((mode) => {
+                    const selected = profileVisibility === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => onProfileVisibilityChange(mode)}
+                        aria-pressed={selected}
+                        title={
+                          mode === "Public"
+                            ? "Public profile — discoverable by recruiters"
+                            : "Private profile — not discoverable"
+                        }
+                        className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
+                          selected
+                            ? mode === "Public"
+                              ? "bg-[#176b5b] text-white shadow-xs"
+                              : "bg-[#334155] text-white shadow-xs"
+                            : "text-[#526967] hover:text-[#183638]"
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#f0dfa6] bg-[#fef7dc] px-2.5 py-1.5 text-[11px] font-bold text-[#6c4f00] sm:px-3 sm:text-sm">
                 <span aria-hidden="true">🪙</span>
                 <span>Credits: {credits}</span>
@@ -344,7 +392,7 @@ export function DashboardShell({
                 </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 z-40 mt-2 w-56 rounded-2xl border border-[#dce6e3] bg-white p-2 shadow-xl">
+                <div className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-[#dce6e3] bg-white p-2 shadow-xl">
                   <button
                     type="button"
                     onClick={() => handleNavClick("my-profile")}
@@ -361,6 +409,74 @@ export function DashboardShell({
                     <span>✏️</span>
                     <span>Update Your Profile</span>
                   </button>
+
+                  {/* Domains Expandable Menu */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setDomainsOpen((o) => !o)}
+                      aria-expanded={domainsOpen}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#183638] hover:bg-[#eef5f2]"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span>🎨</span>
+                        <span>Domains</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#176b5b]">
+                        <span>
+                          {PORTFOLIO_ADDONS.find((a) => a.id === portfolioAddon)
+                            ?.label ?? "Default"}
+                        </span>
+                        <span aria-hidden="true">{domainsOpen ? "▴" : "▾"}</span>
+                      </span>
+                    </button>
+
+                    {domainsOpen && (
+                      <div className="mt-1 space-y-0.5 rounded-xl border border-[#e3ece9] bg-[#f7faf9] p-1.5">
+                        {PORTFOLIO_ADDONS.map((item) => {
+                          const selected = portfolioAddon === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                onPortfolioAddonChange?.(item.id);
+                                onSelectSection("my-profile");
+                                setProfileMenuOpen(false);
+                                setMobileMenuOpen(false);
+                              }}
+                              title={item.tagline}
+                              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${
+                                selected
+                                  ? "bg-[#176b5b] text-white"
+                                  : "text-[#183638] hover:bg-white"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <span
+                                  aria-hidden="true"
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{
+                                    backgroundColor: selected
+                                      ? "#ffffff"
+                                      : item.swatchLight,
+                                  }}
+                                />
+                                <span aria-hidden="true">{item.icon}</span>
+                                <span>{item.label}</span>
+                              </span>
+                              {selected && (
+                                <span aria-hidden="true" className="text-[11px]">
+                                  ✓
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => handleNavClick("settings")}

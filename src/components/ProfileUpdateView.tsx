@@ -1,6 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  DownloadIcon,
+  EyeIcon,
+  EyeOffIcon,
+  ShareIcon,
+} from "@/components/Icons";
+import {
+  AiResumePreview,
+  RESUME_TEMPLATES,
+  ResumeTemplateSelector,
+} from "@/components/AiResumeTemplates";
+import { PortfolioView } from "@/components/PortfolioView";
 import { SampleVideoPlayer } from "@/components/SampleVideoPlayer";
 import { VideoUploadModal } from "@/components/VideoUploadModal";
 import {
@@ -9,11 +21,26 @@ import {
   formatDuration,
   SAMPLE_PROFILE_DATA,
 } from "@/lib/sample-profile";
-import type { ProfileData, VideoEntry } from "@/types/profile";
+import type {
+  PortfolioAddon,
+  PortfolioTemplate,
+  PortfolioTheme,
+  ProfileData,
+  ResumeTemplate,
+  VideoEntry,
+} from "@/types/profile";
 
 interface ProfileUpdateViewProps {
   profile: ProfileData;
   initialStep?: 1 | 2 | 3;
+  portfolioTemplate?: PortfolioTemplate;
+  portfolioTheme?: PortfolioTheme;
+  portfolioAddon?: PortfolioAddon;
+  resumeTemplate?: ResumeTemplate;
+  onTemplateChange?: (template: PortfolioTemplate) => void;
+  onThemeChange?: (theme: PortfolioTheme) => void;
+  onAddonChange?: (addon: PortfolioAddon) => void;
+  onResumeTemplateChange?: (template: ResumeTemplate) => void;
   onChange: (updated: ProfileData) => void;
   onOpenPortfolio: () => void;
 }
@@ -45,13 +72,61 @@ const INDUSTRIES = [
   "Operations & Management",
 ];
 
+/** Reusable eye toggle button for hiding and showing a profile section's fields. */
+function SectionEyeToggle({
+  visible,
+  onToggle,
+  sectionLabel,
+}: {
+  visible: boolean;
+  onToggle: () => void;
+  sectionLabel: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={visible ? `Hide ${sectionLabel}` : `Show ${sectionLabel}`}
+      aria-label={visible ? `Hide ${sectionLabel}` : `Show ${sectionLabel}`}
+      aria-expanded={visible}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#cbdad7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#183638] transition hover:border-[#176b5b] hover:bg-[#f4faf8]"
+    >
+      {visible ? (
+        <EyeIcon className="h-4 w-4 text-[#176b5b]" />
+      ) : (
+        <EyeOffIcon className="h-4 w-4 text-[#657d7b]" />
+      )}
+      <span>{visible ? "Hide" : "View"}</span>
+    </button>
+  );
+}
+
 export function ProfileUpdateView({
   profile,
   initialStep = 1,
+  portfolioTemplate,
+  portfolioTheme,
+  portfolioAddon,
+  resumeTemplate,
+  onTemplateChange,
+  onThemeChange,
+  onAddonChange,
+  onResumeTemplateChange,
   onChange,
   onOpenPortfolio,
 }: ProfileUpdateViewProps) {
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(initialStep);
+  const [localTemplate, setLocalTemplate] =
+    useState<PortfolioTemplate>("lukas");
+  const [localTheme, setLocalTheme] = useState<PortfolioTheme>("dark");
+  const [localAddon, setLocalAddon] = useState<PortfolioAddon>("default");
+  const [localResumeTemplate, setLocalResumeTemplate] =
+    useState<ResumeTemplate>("classic");
+  const [portfolioPreviewOpen, setPortfolioPreviewOpen] = useState(false);
+  const [showProfessionalProfile, setShowProfessionalProfile] = useState(true);
+  const [showVideoShowcase, setShowVideoShowcase] = useState(true);
+  const [showPortfolioSections, setShowPortfolioSections] = useState(true);
+  const [showJobPreferences, setShowJobPreferences] = useState(true);
   const [skillInput, setSkillInput] = useState("");
   const [companyInput, setCompanyInput] = useState("");
   const [achievementInput, setAchievementInput] = useState("");
@@ -62,19 +137,112 @@ export function ProfileUpdateView({
   const [newProjectSub, setNewProjectSub] = useState("");
   const [toast, setToast] = useState("");
 
+  const activeTemplate = portfolioTemplate ?? localTemplate;
+  const activeTheme = portfolioTheme ?? localTheme;
+  const activeAddon = portfolioAddon ?? localAddon;
+  const activeResumeTemplate = resumeTemplate ?? localResumeTemplate;
+  const handleTemplateChange = onTemplateChange ?? setLocalTemplate;
+  const handleThemeChange = onThemeChange ?? setLocalTheme;
+  const handleAddonChange = onAddonChange ?? setLocalAddon;
+  const handleResumeTemplateChange =
+    onResumeTemplateChange ?? setLocalResumeTemplate;
+
+  const professionalRef = useRef<HTMLDivElement | null>(null);
+  const jobPrefsRef = useRef<HTMLDivElement | null>(null);
+  const aiResumeRef = useRef<HTMLDivElement | null>(null);
+
   const [videoModalSlot, setVideoModalSlot] = useState<
     "primary" | "secondary1" | "secondary2" | null
   >(null);
 
   const { percent, isComplete } = calculateProfileCompletion(profile);
 
+  useEffect(() => {
+    if (!portfolioPreviewOpen) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setPortfolioPreviewOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [portfolioPreviewOpen]);
+
   function showToast(msg: string) {
     setToast(msg);
     window.setTimeout(() => setToast(""), 2800);
   }
 
+  function scrollToSection(step: 1 | 2 | 3) {
+    setActiveStep(step);
+    if (step === 1) setShowProfessionalProfile(true);
+    if (step === 2) setShowJobPreferences(true);
+    const target =
+      step === 1
+        ? professionalRef.current
+        : step === 2
+        ? jobPrefsRef.current
+        : aiResumeRef.current;
+    if (target) {
+      window.setTimeout(() => {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 20);
+    }
+  }
+
+  useEffect(() => {
+    if (initialStep !== 1) {
+      const target =
+        initialStep === 2 ? jobPrefsRef.current : aiResumeRef.current;
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }, [initialStep]);
+
+  useEffect(() => {
+    const sections: Array<[1 | 2 | 3, HTMLDivElement | null]> = [
+      [1, professionalRef.current],
+      [2, jobPrefsRef.current],
+      [3, aiResumeRef.current],
+    ];
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const match = sections.find(([, el]) => el === visible.target);
+        if (match) {
+          setActiveStep(match[0]);
+        }
+      },
+      { rootMargin: "-20% 0px -55% 0px", threshold: [0.1, 0.35, 0.6] }
+    );
+
+    for (const [, el] of sections) {
+      if (el) observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
   function patch(fields: Partial<ProfileData>) {
-    onChange({ ...profile, ...fields });
+    const next: ProfileData = { ...profile, ...fields };
+    if (
+      "country" in fields ||
+      "state" in fields ||
+      "city" in fields ||
+      "pinCode" in fields
+    ) {
+      next.location =
+        [next.city.trim(), next.state.trim(), next.country.trim()]
+          .filter(Boolean)
+          .join(", ") || next.pinCode.trim();
+    }
+    onChange(next);
   }
 
   function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -203,6 +371,52 @@ export function ProfileUpdateView({
     a.download = `${(profile.fullName || "JOBSIN360").replace(/\s+/g, "_")}_Resume.txt`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast("Resume downloaded.");
+  }
+
+  async function shareResume() {
+    const shareText = [
+      `${profile.fullName || "JOBSIN-360 Profile"} — ${profile.designation || "Professional"}`,
+      [profile.location, profile.email, profile.phone]
+        .filter(Boolean)
+        .join(" | "),
+      profile.summary ? `\nSummary: ${profile.summary}` : "",
+      profile.skills.length > 0
+        ? `\nSkills: ${profile.skills.join(", ")}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `${profile.fullName || "My"} — AI Resume | JOBSIN-360`,
+          text: shareText,
+          url: window.location.href,
+        });
+        showToast("Resume shared.");
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(
+          `${shareText}\n${window.location.href}`
+        );
+        showToast("Resume link and summary copied to clipboard.");
+        return;
+      } catch {
+        // Clipboard permission denied
+      }
+    }
+
+    showToast("Use Download Resume to save and share your resume file.");
   }
 
   const initials = (profile.fullName || "U")
@@ -214,7 +428,7 @@ export function ProfileUpdateView({
     .toUpperCase();
 
   return (
-    <div className="mx-auto max-w-[1340px] p-4 sm:p-6">
+    <div className="mx-auto max-w-[1380px] p-4 sm:p-6">
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-[#103438] px-4 py-3 text-sm font-medium text-white shadow-lg">
           {toast}
@@ -222,8 +436,131 @@ export function ProfileUpdateView({
       )}
 
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* LEFT MAIN PROFILE FORM CARD (Image 2) */}
-        <div className="rounded-[20px] border border-[#dce6e3] bg-white p-5 shadow-sm sm:p-7">
+        <div className="grid grid-cols-1 items-start gap-x-3 gap-y-6 md:grid-cols-[44px_minmax(0,1fr)]">
+          {/* MY PERSONAL INFORMATION (above My Professional Profile) */}
+          <div className="rounded-[20px] border border-[#dce6e3] bg-white p-5 shadow-sm sm:p-7 md:col-start-2">
+            <div className="mb-4 flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e8f5ef] text-lg text-[#176b5b]">
+                🪪
+              </div>
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-[#183638]">
+                  My Personal Information
+                </h2>
+                <p className="text-xs text-[#657d7b]">
+                  Your personal identity and contact details synced across your
+                  profile and portfolio.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="personalFullName"
+                  className="mb-1 block text-xs font-bold text-[#183638]"
+                >
+                  Full Name <span className="text-[#c63636]">*</span>
+                </label>
+                <input
+                  id="personalFullName"
+                  type="text"
+                  placeholder="Enter your full name"
+                  value={profile.fullName}
+                  onChange={(e) => patch({ fullName: e.target.value })}
+                  className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="personalMobile"
+                  className="mb-1 block text-xs font-bold text-[#183638]"
+                >
+                  Mobile Number{" "}
+                  <span className="font-semibold text-[#176b5b]">
+                    (Optional)
+                  </span>
+                </label>
+                <input
+                  id="personalMobile"
+                  type="tel"
+                  placeholder="+91 98XXXXXXXX"
+                  value={profile.phone}
+                  onChange={(e) => patch({ phone: e.target.value })}
+                  className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="personalEmail"
+                  className="mb-1 block text-xs font-bold text-[#183638]"
+                >
+                  Email{" "}
+                  <span className="font-semibold text-[#176b5b]">
+                    (Optional)
+                  </span>
+                </label>
+                <input
+                  id="personalEmail"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={profile.email}
+                  onChange={(e) => patch({ email: e.target.value })}
+                  className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* OUTSIDE VERTICAL 1 · 2 · 3 CIRCLE RAIL */}
+          <nav
+            aria-label="Profile sections"
+            className="flex flex-row items-center justify-center md:col-start-1 md:row-start-2 md:sticky md:top-24 md:flex-col md:pt-2"
+          >
+            <div className="flex flex-row items-center gap-1.5 rounded-full border border-[#dce6e3] bg-white p-1.5 shadow-sm md:flex-col">
+              {(
+                [
+                  [1, "Professional Details"],
+                  [2, "Job Preferences"],
+                  [3, "AI Resume"],
+                ] as const
+              ).map(([num, label], idx) => {
+                const active = activeStep === num;
+                return (
+                  <React.Fragment key={num}>
+                    {idx > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="h-0.5 w-3 bg-[#dce6e3] md:h-4 md:w-0.5"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection(num)}
+                      title={`${num}. ${label}`}
+                      aria-label={`${num}. ${label}`}
+                      aria-current={active ? "step" : undefined}
+                      className={`group relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-xs font-bold transition ${
+                        active
+                          ? "bg-[#2563eb] text-white shadow-sm"
+                          : "bg-[#eef3f2] text-[#475569] hover:bg-[#dce9e6] hover:text-[#183638]"
+                      }`}
+                    >
+                      <span>{num}</span>
+                      <span className="pointer-events-none absolute left-full z-20 ml-2.5 hidden whitespace-nowrap rounded-lg bg-[#103438] px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 md:block">
+                        {num}. {label}
+                      </span>
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* LEFT MAIN PROFILE FORM CARD (Image 2) */}
+          <div className="rounded-[20px] border border-[#dce6e3] bg-white p-5 shadow-sm sm:p-7 md:col-start-2 md:row-start-2">
           {/* Header Row */}
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3.5">
@@ -254,6 +591,21 @@ export function ProfileUpdateView({
                   Profile: {isComplete ? `Complete (${percent}%)` : `Incomplete (${percent}%)`}
                 </span>
               </span>
+
+              <SectionEyeToggle
+                visible={showProfessionalProfile}
+                onToggle={() => setShowProfessionalProfile((v) => !v)}
+                sectionLabel="My Professional Profile fields"
+              />
+
+              <button
+                type="button"
+                onClick={() => setPortfolioPreviewOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#176b5b] bg-white px-3.5 py-1 text-xs font-semibold text-[#176b5b] hover:bg-[#eaf5f1]"
+              >
+                <EyeIcon className="h-3.5 w-3.5" />
+                <span>Preview Portfolio</span>
+              </button>
 
               <button
                 type="button"
@@ -295,60 +647,35 @@ export function ProfileUpdateView({
             </div>
           </div>
 
-          {/* 3-Step Stepper (Image 2) */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 border-b border-[#e5eeeb] pb-5 sm:gap-8">
-            {(
-              [
-                [1, "Professional Details"],
-                [2, "Job Preferences"],
-                [3, "AI Resume"],
-              ] as const
-            ).map(([num, label]) => {
-              const active = activeStep === num;
-              return (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setActiveStep(num)}
-                  className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold"
-                >
-                  <span
-                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition ${
-                      active
-                        ? "bg-[#2563eb] text-white"
-                        : "bg-[#d5dde4] text-[#475569]"
-                    }`}
-                  >
-                    {num}
-                  </span>
-                  <span
-                    className={
-                      active ? "text-[#2563eb]" : "text-[#64748b]"
-                    }
-                  >
-                    {label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* STEP 1: PROFESSIONAL DETAILS + VIDEO RESUME + PORTFOLIO SECTIONS */}
-          {activeStep === 1 && (
-            <div className="mt-6 space-y-6">
+          {/* ALL SECTIONS STACKED VERTICALLY */}
+          <div className="mt-6 space-y-6">
               {/* Section 1 Card */}
-              <div className="rounded-2xl border border-[#dce6e3] p-5">
-                <div className="mb-4 flex items-center gap-2">
-                  <span className="text-lg">💼</span>
-                  <h2 className="text-lg font-bold text-[#1e3a5f]">
-                    1. Professional Details
-                  </h2>
-                  <span className="rounded-full bg-[#fbeeee] px-2.5 py-0.5 text-[11px] font-bold text-[#c63636]">
-                    (Mandatory)
-                  </span>
+              <div
+                ref={professionalRef}
+                id="section-professional-details"
+                className="scroll-mt-24 rounded-2xl border border-[#dce6e3] p-5"
+              >
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">💼</span>
+                    <h2 className="text-lg font-bold text-[#1e3a5f]">
+                      1. Professional Details
+                    </h2>
+                    <span className="rounded-full bg-[#fbeeee] px-2.5 py-0.5 text-[11px] font-bold text-[#c63636]">
+                      (Mandatory)
+                    </span>
+                  </div>
+                  <SectionEyeToggle
+                    visible={showProfessionalProfile}
+                    onToggle={() => setShowProfessionalProfile((v) => !v)}
+                    sectionLabel="Professional Details fields"
+                  />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {showProfessionalProfile ? (
+                  <>
+
+                <div className="space-y-4">
                   <div>
                     <label
                       htmlFor="pfFullName"
@@ -366,22 +693,55 @@ export function ProfileUpdateView({
                     />
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="pfLocation"
-                      className="mb-1 block text-xs font-bold text-[#183638]"
-                    >
-                      PIN Code or Location{" "}
-                      <span className="text-[#c63636]">*</span>
-                    </label>
-                    <input
-                      id="pfLocation"
-                      type="text"
-                      placeholder="Enter PIN code or location (e.g. 560068, Bengaluru)"
-                      value={profile.location}
-                      onChange={(e) => patch({ location: e.target.value })}
-                      className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
-                    />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {(
+                      [
+                        {
+                          key: "country",
+                          id: "pfCountry",
+                          label: "Country",
+                          placeholder: "e.g. India",
+                        },
+                        {
+                          key: "state",
+                          id: "pfState",
+                          label: "State",
+                          placeholder: "e.g. Karnataka",
+                        },
+                        {
+                          key: "city",
+                          id: "pfCity",
+                          label: "City",
+                          placeholder: "e.g. Bengaluru",
+                        },
+                        {
+                          key: "pinCode",
+                          id: "pfPinCode",
+                          label: "PIN Code",
+                          placeholder: "e.g. 560068",
+                        },
+                      ] as const
+                    ).map((field) => (
+                      <div key={field.key}>
+                        <label
+                          htmlFor={field.id}
+                          className="mb-1 block text-xs font-bold text-[#183638]"
+                        >
+                          {field.label}{" "}
+                          <span className="text-[#c63636]">*</span>
+                        </label>
+                        <input
+                          id={field.id}
+                          type="text"
+                          placeholder={field.placeholder}
+                          value={profile[field.key]}
+                          onChange={(e) =>
+                            patch({ [field.key]: e.target.value })
+                          }
+                          className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
+                        />
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -444,7 +804,8 @@ export function ProfileUpdateView({
 
                   <div>
                     <span className="mb-1.5 block text-xs font-bold text-[#183638]">
-                      Work Experience <span className="text-[#c63636]">*</span>
+                      Fresher / Experienced{" "}
+                      <span className="text-[#c63636]">*</span>
                     </span>
                     <div className="flex flex-wrap gap-4 pt-1.5 text-sm">
                       <label className="flex cursor-pointer items-center gap-2">
@@ -483,7 +844,10 @@ export function ProfileUpdateView({
                       htmlFor="pfTotalExp"
                       className="mb-1 block text-xs font-bold text-[#183638]"
                     >
-                      Total Experience <span className="text-[#c63636]">*</span>
+                      Total Experience{" "}
+                      <span className="font-semibold text-[#176b5b]">
+                        (Optional)
+                      </span>
                     </label>
                     <select
                       id="pfTotalExp"
@@ -639,37 +1003,63 @@ export function ProfileUpdateView({
                     )}
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-[#cbdad7] bg-[#f8fbfa] px-4 py-3 text-xs text-[#657d7b]">
+                    Professional Details fields are hidden. Click <b>View</b>{" "}
+                    (eye icon) to show and edit them.
+                  </p>
+                )}
               </div>
 
               {/* Section 1B: VIDEO RESUMES (1 Primary max 3m + 2 Secondary max 5m) */}
               <div className="rounded-2xl border border-[#dce6e3] p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-lg font-bold text-[#1e3a5f]">
-                      🎬 Video Resume &amp; Showcase
-                    </h2>
-                    <p className="text-xs text-[#657d7b]">
-                      Upload <b>1 Primary video</b> (3 mins max) and up to{" "}
-                      <b>2 Secondary videos</b> (5 mins max each). Includes a
-                      sample guidance video when uploading.
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold text-[#1e3a5f]">
+                        🎬 Video Resume &amp; Showcase
+                      </h2>
+                      <span className="rounded-full bg-[#fbeeee] px-2.5 py-0.5 text-[11px] font-bold text-[#c63636]">
+                        (Primary + 1 Additional Video Mandatory)
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#657d7b]">
+                      Upload <b>1 Primary Introduction Video</b> (3 mins max,{" "}
+                      <span className="font-semibold text-[#c63636]">
+                        mandatory
+                      </span>
+                      ) and at least <b>1 Additional Section Video</b> (5 mins
+                      max each; 2nd video optional). Includes a sample guidance
+                      video when uploading.
                     </p>
                   </div>
+                  <SectionEyeToggle
+                    visible={showVideoShowcase}
+                    onToggle={() => setShowVideoShowcase((v) => !v)}
+                    sectionLabel="Video Resume & Showcase fields"
+                  />
                 </div>
 
+                {showVideoShowcase ? (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   {/* Primary Video Slot */}
                   <div className="flex flex-col justify-between rounded-xl border border-[#cbdad7] bg-[#f8fbfa] p-4">
                     <div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="rounded bg-[#176b5b] px-2 py-0.5 text-[10px] font-bold text-white">
-                          PRIMARY · 3 MIN MAX
+                          PRIMARY · 3 MIN MAX *
                         </span>
-                        {profile.primaryVideo && (
-                          <span className="text-[11px] font-semibold text-[#176b5b]">
-                            {formatDuration(profile.primaryVideo.durationSeconds)}
-                          </span>
-                        )}
+                        <span className="text-[11px] font-bold text-[#c63636]">
+                          Mandatory
+                        </span>
                       </div>
+                      {profile.primaryVideo && (
+                        <div className="mt-1 text-[11px] font-semibold text-[#176b5b]">
+                          Duration:{" "}
+                          {formatDuration(profile.primaryVideo.durationSeconds)}
+                        </div>
+                      )}
 
                       {profile.primaryVideo ? (
                         <div className="mt-3 space-y-2">
@@ -693,7 +1083,7 @@ export function ProfileUpdateView({
                         </div>
                       ) : (
                         <div className="mt-3 rounded-lg border border-dashed border-[#cbd5e1] bg-white p-5 text-center text-xs text-[#657d7b]">
-                          No primary video uploaded yet.
+                          No primary introduction video uploaded yet.
                         </div>
                       )}
                     </div>
@@ -724,22 +1114,36 @@ export function ProfileUpdateView({
                   {([0, 1] as const).map((idx) => {
                     const slotKey = idx === 0 ? "secondary1" : "secondary2";
                     const vid = profile.secondaryVideos[idx];
+                    const hasAnyAdditional =
+                      profile.secondaryVideos.some(Boolean);
                     return (
                       <div
                         key={slotKey}
                         className="flex flex-col justify-between rounded-xl border border-[#cbdad7] bg-[#f8fbfa] p-4"
                       >
                         <div>
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="rounded bg-[#1e3a5f] px-2 py-0.5 text-[10px] font-bold text-white">
-                              SECONDARY #{idx + 1} · 5 MIN MAX
+                              ADDITIONAL #{idx + 1} · 5 MIN MAX
+                              {idx === 0 ? " *" : ""}
                             </span>
-                            {vid && (
+                            {idx === 0 ? (
+                              <span className="text-[11px] font-bold text-[#c63636]">
+                                {hasAnyAdditional
+                                  ? "Mandatory ✓"
+                                  : "Mandatory (min. 1)"}
+                              </span>
+                            ) : (
                               <span className="text-[11px] font-semibold text-[#176b5b]">
-                                {formatDuration(vid.durationSeconds)}
+                                (Optional)
                               </span>
                             )}
                           </div>
+                          {vid && (
+                            <div className="mt-1 text-[11px] font-semibold text-[#176b5b]">
+                              Duration: {formatDuration(vid.durationSeconds)}
+                            </div>
+                          )}
 
                           {vid ? (
                             <div className="mt-3 space-y-2">
@@ -763,7 +1167,7 @@ export function ProfileUpdateView({
                             </div>
                           ) : (
                             <div className="mt-3 rounded-lg border border-dashed border-[#cbd5e1] bg-white p-5 text-center text-xs text-[#657d7b]">
-                              No secondary video #{idx + 1} yet.
+                              No additional video #{idx + 1} yet.
                             </div>
                           )}
                         </div>
@@ -800,17 +1204,40 @@ export function ProfileUpdateView({
                     );
                   })}
                 </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-[#cbdad7] bg-[#f8fbfa] px-4 py-3 text-xs text-[#657d7b]">
+                    Video Resume &amp; Showcase fields are hidden. Click{" "}
+                    <b>View</b> (eye icon) to show and edit them.
+                  </p>
+                )}
               </div>
 
               {/* Section 1C: PORTFOLIO DETAILS (Contact, Extended Bio, Journey, Projects, Achievements) */}
               <div className="rounded-2xl border border-[#dce6e3] p-5">
-                <h2 className="text-lg font-bold text-[#1e3a5f]">
-                  🌐 Portfolio Sections (Synced with My Profile)
-                </h2>
-                <p className="mt-0.5 text-xs text-[#657d7b]">
-                  Update your contact links, About Me story, Experience/Education
-                  journey, Projects, and Achievements.
-                </p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold text-[#1e3a5f]">
+                        🌐 Portfolio Sections (Synced with My Profile)
+                      </h2>
+                      <span className="rounded-full bg-[#e8f5ef] px-2.5 py-0.5 text-[11px] font-bold text-[#176b5b]">
+                        (Optional)
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#657d7b]">
+                      Update your contact links, About Me story,
+                      Experience/Education journey, Projects, and Achievements.
+                    </p>
+                  </div>
+                  <SectionEyeToggle
+                    visible={showPortfolioSections}
+                    onToggle={() => setShowPortfolioSections((v) => !v)}
+                    sectionLabel="Portfolio Sections fields"
+                  />
+                </div>
+
+                {showPortfolioSections ? (
+                  <>
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                   <div>
@@ -1100,20 +1527,40 @@ export function ProfileUpdateView({
                     </div>
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <p className="mt-3 rounded-xl border border-dashed border-[#cbdad7] bg-[#f8fbfa] px-4 py-3 text-xs text-[#657d7b]">
+                    Portfolio Sections fields are hidden. Click <b>View</b> (eye
+                    icon) to show and edit them.
+                  </p>
+                )}
               </div>
 
-              {/* Section 2 Preview inside Step 1 (matching Image 2 layout) */}
-              <div className="rounded-2xl border border-[#dce6e3] p-5">
-                <div className="mb-4 flex items-center gap-2">
-                  <span className="text-lg">🎯</span>
-                  <h2 className="text-lg font-bold text-[#1e3a5f]">
-                    2. Job Preferences
-                  </h2>
-                  <span className="rounded-full bg-[#e8f5ef] px-2.5 py-0.5 text-[11px] font-bold text-[#176b5b]">
-                    (Optional)
-                  </span>
+              {/* Section 2: JOB PREFERENCES */}
+              <div
+                ref={jobPrefsRef}
+                id="section-job-preferences"
+                className="scroll-mt-24 rounded-2xl border border-[#dce6e3] p-5"
+              >
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">🎯</span>
+                    <h2 className="text-lg font-bold text-[#1e3a5f]">
+                      2. Job Preferences
+                    </h2>
+                    <span className="rounded-full bg-[#e8f5ef] px-2.5 py-0.5 text-[11px] font-bold text-[#176b5b]">
+                      (Optional)
+                    </span>
+                  </div>
+                  <SectionEyeToggle
+                    visible={showJobPreferences}
+                    onToggle={() => setShowJobPreferences((v) => !v)}
+                    sectionLabel="Job Preferences fields"
+                  />
                 </div>
 
+                {showJobPreferences ? (
+                  <>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label className="mb-1 block text-xs font-bold">
@@ -1214,9 +1661,60 @@ export function ProfileUpdateView({
                     />
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-[#cbdad7] bg-[#f8fbfa] px-4 py-3 text-xs text-[#657d7b]">
+                    Job Preferences fields are hidden. Click <b>View</b> (eye
+                    icon) to show and edit them.
+                  </p>
+                )}
               </div>
 
-              {/* Footer Action Bar matching Image 2 */}
+              {/* Section 3: AI RESUME */}
+              <div
+                ref={aiResumeRef}
+                id="section-ai-resume"
+                className="scroll-mt-24 rounded-2xl border border-[#dce6e3] bg-[#fafcfb] p-5 sm:p-6"
+              >
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg">✨</span>
+                    <h2 className="text-lg font-bold text-[#1e3a5f]">
+                      3. AI Resume
+                    </h2>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={downloadResumeText}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#176b5b] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115447]"
+                    >
+                      <DownloadIcon className="h-3.5 w-3.5" />
+                      <span>Download Resume (.txt)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={shareResume}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#cbdad7] bg-white px-3.5 py-2 text-xs font-semibold text-[#183638] hover:border-[#176b5b]"
+                    >
+                      <ShareIcon className="h-3.5 w-3.5" />
+                      <span>Share Resume</span>
+                    </button>
+                  </div>
+                </div>
+
+                <ResumeTemplateSelector
+                  selected={activeResumeTemplate}
+                  onSelect={handleResumeTemplateChange}
+                />
+
+                <AiResumePreview
+                  profile={profile}
+                  template={activeResumeTemplate}
+                />
+              </div>
+
+              {/* Footer Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <button
                   type="button"
@@ -1228,219 +1726,34 @@ export function ProfileUpdateView({
                 <div className="flex flex-wrap gap-2.5">
                   <button
                     type="button"
+                    onClick={() => scrollToSection(1)}
+                    className="cursor-pointer rounded-[10px] border border-[#cbdad7] bg-white px-5 py-2.5 text-sm font-semibold text-[#183638] hover:border-[#176b5b]"
+                  >
+                    ↑ Back to Professional Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPortfolioPreviewOpen(true)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#176b5b] bg-white px-5 py-2.5 text-sm font-semibold text-[#176b5b] hover:bg-[#eaf5f1]"
+                  >
+                    <EyeIcon className="h-4 w-4" />
+                    <span>Preview Portfolio</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={onOpenPortfolio}
-                    className="cursor-pointer rounded-[10px] border border-[#176b5b] bg-white px-5 py-2.5 text-sm font-semibold text-[#176b5b] hover:bg-[#eaf5f1]"
+                    className="cursor-pointer rounded-[10px] bg-[#176b5b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#115447]"
                   >
-                    View Live Portfolio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveStep(3)}
-                    className="cursor-pointer rounded-[10px] bg-[#0f4c42] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0b3831]"
-                  >
-                    ✨ Generate AI Resume &amp; Continue &gt;
+                    Open Live Portfolio →
                   </button>
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* STEP 2 FOCUS VIEW */}
-          {activeStep === 2 && (
-            <div className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[#dce6e3] p-5">
-                <h2 className="text-lg font-bold text-[#1e3a5f]">
-                  2. Job Preferences
-                </h2>
-                <p className="mt-1 text-xs text-[#657d7b]">
-                  Fine-tune the roles, compensation, and work modes you want
-                  matched on JOBSIN-360.
-                </p>
-
-                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-bold">
-                      Target Role
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.desiredRole}
-                      onChange={(e) => patch({ desiredRole: e.target.value })}
-                      className="w-full rounded-[9px] border border-[#cbdad7] px-3 py-2.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-bold">
-                      Preferred Industry
-                    </label>
-                    <select
-                      value={profile.preferredIndustry}
-                      onChange={(e) =>
-                        patch({ preferredIndustry: e.target.value })
-                      }
-                      className="w-full rounded-[9px] border border-[#cbdad7] px-3 py-2.5 text-sm"
-                    >
-                      <option value="">Select industry</option>
-                      {INDUSTRIES.map((ind) => (
-                        <option key={ind} value={ind}>
-                          {ind}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-bold">
-                      Preferred Location
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.preferredLocation}
-                      onChange={(e) =>
-                        patch({ preferredLocation: e.target.value })
-                      }
-                      className="w-full rounded-[9px] border border-[#cbdad7] px-3 py-2.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-bold">
-                      Expected Salary
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.expectedSalary}
-                      onChange={(e) => patch({ expectedSalary: e.target.value })}
-                      className="w-full rounded-[9px] border border-[#cbdad7] px-3 py-2.5 text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-between">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(1)}
-                  className="cursor-pointer rounded-[10px] border border-[#cbdad7] bg-white px-5 py-2.5 text-sm font-semibold"
-                >
-                  ← Back to Details
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(3)}
-                  className="cursor-pointer rounded-[10px] bg-[#0f4c42] px-5 py-2.5 text-sm font-semibold text-white"
-                >
-                  Continue to AI Resume →
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 3: FULL AI RESUME VIEW */}
-          {activeStep === 3 && (
-            <div className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-[#dce6e3] bg-[#fafcfb] p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#dce6e3] pb-4">
-                  <div>
-                    <h2 className="text-2xl font-bold text-[#183638]">
-                      {profile.fullName || "Your Name"}
-                    </h2>
-                    <p className="text-sm font-medium text-[#176b5b]">
-                      {profile.designation || "Role / Designation"}
-                    </p>
-                    <p className="mt-1 text-xs text-[#657d7b]">
-                      {[profile.location, profile.email, profile.phone]
-                        .filter(Boolean)
-                        .join(" · ") || "Add location and contact details"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={downloadResumeText}
-                    className="cursor-pointer rounded-lg bg-[#176b5b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#115447]"
-                  >
-                    ⬇ Download Resume (.txt)
-                  </button>
-                </div>
-
-                <div className="mt-4 space-y-4 text-sm">
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#657d7b]">
-                      Professional Summary
-                    </h3>
-                    <p className="mt-1 text-[#183638]">
-                      {profile.summary ||
-                        profile.aboutExtended ||
-                        "No summary provided yet."}
-                    </p>
-                  </div>
-
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#657d7b]">
-                      Key Skills
-                    </h3>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {profile.skills.length > 0 ? (
-                        profile.skills.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded-full bg-[#e8f5ef] px-2.5 py-0.5 text-xs font-semibold text-[#176b5b]"
-                          >
-                            {s}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-xs text-[#657d7b]">
-                          No skills added yet.
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#657d7b]">
-                      Experience &amp; Education
-                    </h3>
-                    {profile.journey.length > 0 ? (
-                      <ul className="mt-2 space-y-2">
-                        {profile.journey.map((j) => (
-                          <li key={j.id}>
-                            <b>{j.title}</b> · {j.organization} ({j.period})
-                            <p className="text-xs text-[#657d7b]">
-                              {j.description}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 text-xs text-[#657d7b]">
-                        No experience entries added yet.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-between">
-                <button
-                  type="button"
-                  onClick={() => setActiveStep(1)}
-                  className="cursor-pointer rounded-[10px] border border-[#cbdad7] bg-white px-5 py-2.5 text-sm font-semibold"
-                >
-                  ← Edit Details
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenPortfolio}
-                  className="cursor-pointer rounded-[10px] bg-[#176b5b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#115447]"
-                >
-                  Open Live Portfolio →
-                </button>
-              </div>
-            </div>
-          )}
+          </div>
+        </div>
         </div>
 
-        {/* RIGHT COLUMN: YOUR AI RESUME SIDEBAR CARD (matching Image 2) */}
-        <aside className="space-y-4">
+        {/* RIGHT COLUMN: YOUR AI RESUME SIDEBAR CARD (sticky on scroll) */}
+        <aside className="space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
           <div className="rounded-[20px] border border-[#dce6e3] bg-white p-5 shadow-sm">
             <div className="flex items-start gap-2.5">
               <span className="text-xl">✨</span>
@@ -1453,6 +1766,27 @@ export function ProfileUpdateView({
                   profile details.
                 </p>
               </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {RESUME_TEMPLATES.map((tpl) => {
+                const selected = tpl.id === activeResumeTemplate;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleResumeTemplateChange(tpl.id)}
+                    title={`${tpl.design} — Suitable for ${tpl.suitableFor}`}
+                    className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      selected
+                        ? "bg-[#176b5b] text-white"
+                        : "border border-[#dce6e3] bg-[#f8fbfa] text-[#475569] hover:border-[#176b5b] hover:text-[#183638]"
+                    }`}
+                  >
+                    {tpl.name}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Live Mini Resume Card */}
@@ -1532,14 +1866,35 @@ export function ProfileUpdateView({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveStep(3)}
-              className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#cbdad7] bg-white py-2.5 text-sm font-semibold text-[#183638] hover:border-[#176b5b]"
-            >
-              <span>👁</span>
-              <span>Preview Resume</span>
-            </button>
+            <div className="mt-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => scrollToSection(3)}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#cbdad7] bg-white py-2.5 text-sm font-semibold text-[#183638] hover:border-[#176b5b]"
+              >
+                <EyeIcon className="h-4 w-4 text-[#176b5b]" />
+                <span>Preview Resume</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={downloadResumeText}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#176b5b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#115447]"
+                >
+                  <DownloadIcon className="h-3.5 w-3.5" />
+                  <span>Download</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={shareResume}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#cbdad7] bg-white px-3 py-2 text-xs font-semibold text-[#183638] hover:border-[#176b5b]"
+                >
+                  <ShareIcon className="h-3.5 w-3.5 text-[#176b5b]" />
+                  <span>Share</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="rounded-[20px] border border-[#cde6db] bg-[#f1faf5] p-4 text-xs text-[#183638]">
@@ -1560,6 +1915,70 @@ export function ProfileUpdateView({
           </div>
         </aside>
       </div>
+
+      {/* Live Portfolio Preview Popup Modal */}
+      {portfolioPreviewOpen && (
+        <div
+          className="fixed inset-0 z-[45] flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Live Portfolio Preview"
+          onClick={() => setPortfolioPreviewOpen(false)}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-[1320px] flex-col overflow-hidden rounded-[22px] border border-[#dce6e3] bg-[#eef3f2] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dce6e3] bg-white px-4 py-3 sm:px-6">
+              <div>
+                <h2 className="text-base font-bold text-[#183638] sm:text-lg">
+                  Live Portfolio Preview
+                </h2>
+                <p className="text-xs text-[#657d7b]">
+                  Previewing your live portfolio with current profile edits.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPortfolioPreviewOpen(false);
+                    onOpenPortfolio();
+                  }}
+                  className="cursor-pointer rounded-lg bg-[#176b5b] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115447]"
+                >
+                  Open Full Portfolio →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPortfolioPreviewOpen(false)}
+                  className="cursor-pointer rounded-lg border border-[#cbdad7] bg-white px-3 py-2 text-xs font-semibold text-[#183638] hover:border-[#176b5b]"
+                  aria-label="Close portfolio preview"
+                >
+                  ✕ Close
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              <PortfolioView
+                profile={profile}
+                template={activeTemplate}
+                theme={activeTheme}
+                addon={activeAddon}
+                onTemplateChange={handleTemplateChange}
+                onThemeChange={handleThemeChange}
+                onAddonChange={handleAddonChange}
+                onEditProfile={() => setPortfolioPreviewOpen(false)}
+                onOpenResume={() => {
+                  setPortfolioPreviewOpen(false);
+                  scrollToSection(3);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Video Upload Modal with Sample Guidance Video */}
       {videoModalSlot && (
