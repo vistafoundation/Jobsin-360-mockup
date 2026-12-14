@@ -12,6 +12,15 @@ import type {
   ProfileData,
 } from "@/types/profile";
 import { useState } from "react";
+import { FindAJobPage } from "@/features/find-a-job";
+import { HireTalentPage } from "@/features/hire-talent";
+
+const FEATURE_SECTIONS: DashboardSection[] = [
+  "my-profile",
+  "update-profile",
+  "find-a-job",
+  "hire-talent",
+];
 
 interface AuthenticatedDashboardProps {
   account: DemoAccount;
@@ -42,6 +51,9 @@ export function AuthenticatedDashboard({
     email: account.email || SAMPLE_PROFILE_DATA.email,
     location: account.location || SAMPLE_PROFILE_DATA.location,
   }));
+
+  // Per-user key for the Find a Job / Hire Talent feature's local storage.
+  const accountKey = account.authkey || account.email || account.mobile || "guest";
 
   function openProfileUpdate(step: 1 | 2 | 3 = 1) {
     setProfileStep(step);
@@ -86,7 +98,30 @@ export function AuthenticatedDashboard({
         />
       )}
 
-      {section !== "my-profile" && section !== "update-profile" && (
+      {section === "find-a-job" && (
+        <FindAJobPage
+          accountKey={accountKey}
+          prefill={{
+            fullName: account.name,
+            email: account.email,
+            phone: account.mobile
+              ? `${account.country || "+91"} ${account.mobile}`
+              : account.authkey?.startsWith("mobile:")
+                ? account.authkey.slice("mobile:".length)
+                : undefined,
+            location: account.location || account.city,
+          }}
+        />
+      )}
+
+      {section === "hire-talent" && (
+        <HireTalentPage
+          accountKey={accountKey}
+          onOpenFindJob={() => setSection("find-a-job")}
+        />
+      )}
+
+      {!FEATURE_SECTIONS.includes(section) && (
         <div className="mx-auto max-w-5xl p-6">
           <div className="rounded-[20px] border border-[#dce6e3] bg-white p-7 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">
