@@ -1,0 +1,307 @@
+@import "tailwindcss";
+
+@layer base {
+  :root,
+  html {
+    color-scheme: light only;
+  }
+
+  body {
+    background-color: #eef3f2;
+    color: #183638;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+  }
+}
+
+@keyframes pfFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pfScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pfGradientShift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes pfShimmerSweep {
+  0% {
+    transform: translateX(-130%) skewX(-20deg);
+  }
+  40%,
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes pfFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pfIsoFloat {
+  0%,
+  100% {
+    transform: rotateX(58deg) rotateZ(45deg) translate3d(0px, 0px, 0px);
+  }
+  50% {
+    transform: rotateX(58deg) rotateZ(45deg) translate3d(-7px, -7px, 0px);
+  }
+}
+
+@keyframes pfOrbDriftA {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(40px, 28px, 0px) scale(1.1);
+  }
+}
+
+@keyframes pfOrbDriftB {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate3d(-36px, -24px, 0px) scale(1.12);
+  }
+}
+
+@keyframes pfEqBar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes pfSpineBeam {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 92%;
+    opacity: 0;
+  }
+}
+
+@keyframes pfBlinkCursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pfNavPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(23, 107, 91, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(23, 107, 91, 0);
+  }
+}
+
+@keyframes pfNavPulseDark {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(60, 142, 247, 0.55), 0 0 0 0 rgba(60, 142, 247, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(60, 142, 247, 0.75), 0 0 0 9px rgba(60, 142, 247, 0);
+  }
+}
+
+@keyframes pfMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pfUnderlineWave {
+  0%,
+  100% {
+    transform: scaleX(0.35);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.pf-animate-fade-up {
+  animation: pfFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pf-animate-scale-in {
+  animation: pfScaleIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pf-gradient-text {
+  background-size: 200% auto;
+  animation: pfGradientShift 4s ease infinite;
+}
+
+.pf-float-slow {
+  animation: pfFloatSlow 3.4s ease-in-out infinite;
+}
+
+.pf-iso-plate {
+  animation: pfIsoFloat 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.group:hover .pf-iso-plate {
+  animation-play-state: paused;
+  transform: rotateX(58deg) rotateZ(45deg) translate3d(-11px, -11px, 0px) scale(1.06);
+}
+
+.pf-orb-a {
+  animation: pfOrbDriftA 13s ease-in-out infinite;
+}
+
+.pf-orb-b {
+  animation: pfOrbDriftB 16s ease-in-out infinite;
+}
+
+.pf-eq-bar {
+  transform-origin: bottom center;
+  animation: pfEqBar 1s ease-in-out infinite;
+}
+
+.pf-spine-beam {
+  animation: pfSpineBeam 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.pf-cursor {
+  animation: pfBlinkCursor 0.9s step-end infinite;
+}
+
+.pf-nav-pulse {
+  animation: pfNavPulse 2.2s ease-in-out infinite;
+}
+
+.pf-nav-pulse-dark {
+  animation: pfNavPulseDark 2.2s ease-in-out infinite;
+}
+
+.pf-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: pfMarquee 22s linear infinite;
+}
+
+.pf-marquee-wrap:hover .pf-marquee-track {
+  animation-play-state: paused;
+}
+
+.pf-underline-wave {
+  transform-origin: left center;
+  animation: pfUnderlineWave 3.2s ease-in-out infinite;
+}
+
+.pf-shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.pf-shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.32),
+    transparent
+  );
+  transform: translateX(-130%) skewX(-20deg);
+  animation: pfShimmerSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pfWordPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes pfStrokeDraw {
+  0% {
+    stroke-dashoffset: 240;
+    opacity: 0.4;
+  }
+  45%,
+  75% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -240;
+    opacity: 0.4;
+  }
+}
+
+.pf-word-pop {
+  animation: pfWordPop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pf-stroke-draw {
+  stroke-dasharray: 240;
+  animation: pfStrokeDraw 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
