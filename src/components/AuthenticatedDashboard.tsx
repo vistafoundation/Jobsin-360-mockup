@@ -1,5 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import Organization from "@/features/organization/Organization";
+import { workspaceTools, watchWorkspace } from "@/features/organization/workspace-data";
+import { Notifications } from "@/features/organization/OrganizationNotifications";
+import { noticesChanged, readNotices, type Notice } from "@/features/organization/notifications";
+import orgStyles from "@/features/organization/organization.module.css";
+import { Inbox } from "@/features/organization/Inbox";
+import { companies, readRecords, workspaceIdentity } from "@/features/organization/model";
+import { getActiveSessionAccount } from "@/lib/demo-auth";
 import { DashboardShell } from "@/components/DashboardShell";
 import { PortfolioView } from "@/components/PortfolioView";
 import { ProfileUpdateView } from "@/components/ProfileUpdateView";
@@ -11,16 +20,19 @@ import type {
   PortfolioTheme,
   ProfileData,
 } from "@/types/profile";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface AuthenticatedDashboardProps {
+  initialOrganization?: string;
+  initialPanel?: string;
+  initialTab?: string;
   account: DemoAccount;
   onSignOut: () => void;
   onBackToLogin: () => void;
 }
 
 export function AuthenticatedDashboard({
-  account,
+  initialOrganization, initialPanel, initialTab, account,
   onSignOut,
   onBackToLogin,
 }: AuthenticatedDashboardProps) {
@@ -43,6 +55,42 @@ export function AuthenticatedDashboard({
     location: account.location || SAMPLE_PROFILE_DATA.location,
   }));
 
+  const [panel, setPanel] = useState(initialPanel ?? "");
+  const [tab, setTab] = useState(initialTab ?? "Overview");
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [revision, setRevision] = useState(0);
+  const [list, setList] = useState<ReturnType<typeof companies>>([]);
+  useEffect(() => {
+    function refresh() {
+      const current = getActiveSessionAccount();
+      if (!current?.authkey) return setList([]);
+      try { setList(companies(current, readRecords(current.authkey))); }
+      catch { setList([]); }
+    }
+    refresh();
+    const unsubscribe = watchWorkspace(refresh);
+    window.addEventListener("focus", refresh);
+    return () => { unsubscribe(); window.removeEventListener("focus", refresh); };
+  }, [account, revision]);
+  useEffect(() => {
+    function refreshNotices() {
+      const key = getActiveSessionAccount()?.authkey;
+      try { setNotices(key ? readNotices(key) : []); }
+      catch { setNotices([]); }
+    }
+    refreshNotices();
+    const unsubscribe = watchWorkspace(refreshNotices);
+    window.addEventListener(noticesChanged, refreshNotices);
+    return () => { unsubscribe(); window.removeEventListener(noticesChanged, refreshNotices); };
+  }, [account]);
+  const current = list.find(org => org.id === initialOrganization || workspaceIdentity(org.id, account.authkey ?? "") === initialOrganization);
+  const pendingNotices = notices.filter(notice => !notice.read).length;
+  const noticesView = <div className={orgStyles.page}><div className={orgStyles.content}><section className={orgStyles.panel}>
+    <Notifications account={account.authkey ?? ""} notices={notices} />
+  </section></div></div>;
+  const navItem = "block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-white/90 transition hover:bg-white/10 focus-visible:outline aria-[current=page]:bg-white/15 aria-[current=page]:font-semibold";
+  function returnToDashboard() { setPanel(""); setSection("my-profile"); }
+
   function openProfileUpdate(step: 1 | 2 | 3 = 1) {
     setProfileStep(step);
     setSection("update-profile");
@@ -50,12 +98,35 @@ export function AuthenticatedDashboard({
 
   return (
     <DashboardShell
+      organizationMenu={close => <>
+        <details><summary className={navItem}>My organization ▾</summary>
+          <div className="ml-3 border-l border-white/20 pl-1">
+            {list.map(org => <Link key={org.id} className={navItem} href={"/organization/" + encodeURIComponent(org.id)} onClick={close}>{org.name}</Link>)}
+            {!list.length && <p className="px-3 py-2 text-xs text-white/70">No organizations yet</p>}
+          </div>
+        </details>
+        {["Invitations", "Join organization", "Register organization"].map(action =>
+          <button key={action} className={navItem} onClick={() => { setPanel(action); close(); }}>{action}</button>)}
+      </>}
+      workspace={initialOrganization ? { name: current?.name ?? "Organization workspace", menu: close => <>
+        <div className="my-5 rounded-2xl border border-white/15 bg-white/5 p-3">
+          <b>{current?.name ?? "Organization workspace"}</b><p className="text-sm text-white/75">{current?.role}</p>
+          <Link className={navItem} href="/?space=individual" onClick={close}>← Switch to individual</Link>
+          <button type="button" className={navItem} onClick={onSignOut}>Log out</button>
+        </div>
+        {current && workspaceTools(current).map(tool =>
+          <button className={navItem} key={tool} aria-current={tab === tool ? "page" : undefined} onClick={() => { setTab(tool); close(); }}>
+            {tool}{tool === "Notifications" && pendingNotices > 0 ? " (" + pendingNotices + ")" : ""}
+          </button>)}
+      </> } : undefined}
+      unreadNotifications={pendingNotices}
       activeSection={section}
       profile={profile}
       searchQuery={searchQuery}
       credits={credits}
       onSearchChange={setSearchQuery}
       onSelectSection={(next) => {
+        setPanel("");
         if (next === "update-profile") {
           setProfileStep(1);
         }
@@ -64,6 +135,9 @@ export function AuthenticatedDashboard({
       onBuyCredits={() => setCredits((c) => c + 100)}
       onSignOut={onSignOut}
     >
+      {((initialOrganization && tab === "Notifications") || (!initialOrganization && !panel && section === "notifications")) ? noticesView : initialOrganization || panel ? <Organization key={initialOrganization ?? panel} id={initialOrganization} panel={panel} tab={tab}
+        onBack={returnToDashboard} onSelect={setTab} onChanged={() => setRevision(value => value + 1)} /> :
+      section === "my-inbox" ? <div className="p-6"><Inbox /></div> : <>
       {section === "my-profile" && (
         <PortfolioView
           profile={profile}
@@ -135,6 +209,7 @@ export function AuthenticatedDashboard({
           </div>
         </div>
       )}
+      </>}
     </DashboardShell>
   );
 }
