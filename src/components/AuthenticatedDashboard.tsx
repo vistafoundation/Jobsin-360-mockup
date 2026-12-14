@@ -21,6 +21,15 @@ import type {
   ProfileData,
 } from "@/types/profile";
 import { useEffect, useState } from "react";
+import { FindAJobPage } from "@/features/find-a-job";
+import { HireTalentPage, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
+
+const FEATURE_SECTIONS: DashboardSection[] = [
+  "my-profile",
+  "update-profile",
+  "find-a-job",
+  "hire-talent",
+];
 
 interface AuthenticatedDashboardProps {
   initialOrganization?: string;
@@ -42,7 +51,6 @@ export function AuthenticatedDashboard({
     useState<PortfolioTemplate>("lukas");
   const [portfolioTheme, setPortfolioTheme] = useState<PortfolioTheme>("dark");
   const [searchQuery, setSearchQuery] = useState("");
-  const [credits, setCredits] = useState(120);
 
   // Initialize profile from account or sample profile data
   const [profile, setProfile] = useState<ProfileData>(() => ({
@@ -90,6 +98,9 @@ export function AuthenticatedDashboard({
   </section></div></div>;
   const navItem = "block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-white/90 transition hover:bg-white/10 focus-visible:outline aria-[current=page]:bg-white/15 aria-[current=page]:font-semibold";
   function returnToDashboard() { setPanel(""); setSection("my-profile"); }
+  // Per-user key for the Find a Job / Hire Talent feature's local storage.
+  const accountKey = account.authkey || account.email || account.mobile || "guest";
+  const credits = usePersonalRecruitmentCredits(accountKey);
 
   function openProfileUpdate(step: 1 | 2 | 3 = 1) {
     setProfileStep(step);
@@ -132,7 +143,10 @@ export function AuthenticatedDashboard({
         }
         setSection(next);
       }}
-      onBuyCredits={() => setCredits((c) => c + 100)}
+      onManageCredits={() => {
+        openRecruitmentCredits(accountKey);
+        setSection("hire-talent");
+      }}
       onSignOut={onSignOut}
     >
       {((initialOrganization && tab === "Notifications") || (!initialOrganization && !panel && section === "notifications")) ? noticesView : initialOrganization || panel ? <Organization key={initialOrganization ?? panel} id={initialOrganization} panel={panel} tab={tab}
@@ -160,7 +174,30 @@ export function AuthenticatedDashboard({
         />
       )}
 
-      {section !== "my-profile" && section !== "update-profile" && (
+      {section === "find-a-job" && (
+        <FindAJobPage
+          accountKey={accountKey}
+          prefill={{
+            fullName: account.name,
+            email: account.email,
+            phone: account.mobile
+              ? `${account.country || "+91"} ${account.mobile}`
+              : account.authkey?.startsWith("mobile:")
+                ? account.authkey.slice("mobile:".length)
+                : undefined,
+            location: account.location || account.city,
+          }}
+        />
+      )}
+
+      {section === "hire-talent" && (
+        <HireTalentPage
+          accountKey={accountKey}
+          onOpenFindJob={() => setSection("find-a-job")}
+        />
+      )}
+
+      {!FEATURE_SECTIONS.includes(section) && (
         <div className="mx-auto max-w-5xl p-6">
           <div className="rounded-[20px] border border-[#dce6e3] bg-white p-7 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">

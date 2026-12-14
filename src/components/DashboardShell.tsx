@@ -10,7 +10,7 @@ interface DashboardShellProps {
   credits: number;
   onSearchChange: (q: string) => void;
   onSelectSection: (section: DashboardSection) => void;
-  onBuyCredits: () => void;
+  onManageCredits: () => void;
   onSignOut: () => void;
   organizationMenu: (close: () => void) => React.ReactNode;
   workspace?: { name: string; menu: (close: () => void) => React.ReactNode };
@@ -25,7 +25,7 @@ export function DashboardShell({
   credits,
   onSearchChange,
   onSelectSection,
-  onBuyCredits,
+  onManageCredits,
   onSignOut,
   organizationMenu, workspace, unreadNotifications, children,
 }: DashboardShellProps) {
@@ -288,20 +288,21 @@ export function DashboardShell({
             </div>}
           </div>
 
-          {/* Row 2 on Mobile / Right Side on Desktop: Credits + Buy Credits + Notifications + Avatar */}
+          {/* Row 2 on Mobile / Right Side on Desktop: Credits + Manage credits + Notifications + Avatar */}
           {!workspace && <div className="flex w-full items-center justify-between gap-2 md:w-auto md:shrink-0 md:justify-end md:gap-2.5">
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
               <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#f0dfa6] bg-[#fef7dc] px-2.5 py-1.5 text-[11px] font-bold text-[#6c4f00] sm:px-3 sm:text-sm">
                 <span aria-hidden="true">🪙</span>
-                <span>Credits: {credits}</span>
+                <span>Personal credits: {credits}</span>
               </div>
 
               <button
                 type="button"
-                onClick={onBuyCredits}
+                onClick={onManageCredits}
+                aria-label="Manage recruitment credits"
                 className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg bg-[#176b5b] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#115447] sm:px-3 sm:text-sm"
               >
-                + Buy Credits
+                Manage<span className="hidden sm:inline"> credits</span>
               </button>
             </div>
 
