@@ -13,7 +13,7 @@ import type {
 } from "@/types/profile";
 import { useState } from "react";
 import { FindAJobPage } from "@/features/find-a-job";
-import { HireTalentPage } from "@/features/hire-talent";
+import { HireTalentPage, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
 
 const FEATURE_SECTIONS: DashboardSection[] = [
   "my-profile",
@@ -39,7 +39,6 @@ export function AuthenticatedDashboard({
     useState<PortfolioTemplate>("lukas");
   const [portfolioTheme, setPortfolioTheme] = useState<PortfolioTheme>("dark");
   const [searchQuery, setSearchQuery] = useState("");
-  const [credits, setCredits] = useState(120);
 
   // Initialize profile from account or sample profile data
   const [profile, setProfile] = useState<ProfileData>(() => ({
@@ -54,6 +53,7 @@ export function AuthenticatedDashboard({
 
   // Per-user key for the Find a Job / Hire Talent feature's local storage.
   const accountKey = account.authkey || account.email || account.mobile || "guest";
+  const credits = usePersonalRecruitmentCredits(accountKey);
 
   function openProfileUpdate(step: 1 | 2 | 3 = 1) {
     setProfileStep(step);
@@ -73,7 +73,10 @@ export function AuthenticatedDashboard({
         }
         setSection(next);
       }}
-      onBuyCredits={() => setCredits((c) => c + 100)}
+      onManageCredits={() => {
+        openRecruitmentCredits(accountKey);
+        setSection("hire-talent");
+      }}
       onSignOut={onSignOut}
     >
       {section === "my-profile" && (

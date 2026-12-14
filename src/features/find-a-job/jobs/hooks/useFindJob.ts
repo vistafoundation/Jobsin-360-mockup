@@ -11,6 +11,8 @@ import {
   updateCareer,
 } from "../services/careerStore";
 import type { CareerState } from "../types";
+// Jobs published in Hire Talent (read-only job board owned by the Hire Talent module).
+import { getPublishedJobsSnapshot, NO_JOBS, subscribePublishedJobs } from "@/features/hire-talent/services/jobBoard";
 
 const MINUTE = 60_000;
 
@@ -36,12 +38,13 @@ export function useFindJob(accountKey: string) {
     () => null
   );
   const overrides = useSyncExternalStore(subscribeCareer, getVacancyOverrides, () => null);
+  const hireTalentJobs = useSyncExternalStore(subscribePublishedJobs, getPublishedJobsSnapshot, () => NO_JOBS);
   const now = useNow();
 
-  const vacancies = useMemo(
-    () => (overrides ? applyOverrides(SEED_VACANCIES, overrides) : SEED_VACANCIES),
-    [overrides]
-  );
+  const vacancies = useMemo(() => {
+    const seed = overrides ? applyOverrides(SEED_VACANCIES, overrides) : SEED_VACANCIES;
+    return hireTalentJobs.length ? [...hireTalentJobs, ...seed] : seed;
+  }, [overrides, hireTalentJobs]);
   const byId = useMemo(() => new Map(vacancies.map((v) => [v.id, v])), [vacancies]);
 
   const commit = useCallback(
