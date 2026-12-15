@@ -62,6 +62,7 @@ interface PortfolioViewProps {
   template: PortfolioTemplate;
   theme: PortfolioTheme;
   addon?: PortfolioAddon;
+  readOnly?: boolean;
   onTemplateChange: (template: PortfolioTemplate) => void;
   onThemeChange: (theme: PortfolioTheme) => void;
   onAddonChange?: (addon: PortfolioAddon) => void;
@@ -369,6 +370,7 @@ export function PortfolioView({
   template,
   theme,
   addon = "default",
+  readOnly = false,
   onTemplateChange,
   onThemeChange,
   onEditProfile,
@@ -514,6 +516,7 @@ export function PortfolioView({
   }
 
   function sectionRevealClass(id: Template1NavIconId) {
+    if (readOnly) return "scroll-mt-24";
     return `scroll-mt-24 transition-all duration-700 ease-out ${
       revealed[id] ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
     }`;
@@ -528,7 +531,7 @@ export function PortfolioView({
       className={`min-h-[calc(100vh-61px)] transition-colors duration-300 ${canvasClass}`}
     >
       {/* Top Portfolio Bar: Choose Template + Light/Dark + Profession Style Add-ons */}
-      <div
+      {!readOnly && <div
         className={`border-b px-4 py-3 sm:px-8 ${
           isDark
             ? "border-[#21262d] bg-[#161b22]/90"
@@ -671,7 +674,7 @@ export function PortfolioView({
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
       <div
         className="pf-addon-root"
