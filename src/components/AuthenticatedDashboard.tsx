@@ -1,28 +1,32 @@
 "use client";
 
-import Link from "next/link";
-import Organization from "@/features/organization/Organization";
-import { workspaceTools, watchWorkspace } from "@/features/organization/workspace-data";
-import { Notifications } from "@/features/organization/OrganizationNotifications";
-import { noticesChanged, readNotices, type Notice } from "@/features/organization/notifications";
-import orgStyles from "@/features/organization/organization.module.css";
-import { Inbox } from "@/features/organization/Inbox";
-import { companies, readRecords, workspaceIdentity } from "@/features/organization/model";
-import { getActiveSessionAccount } from "@/lib/demo-auth";
 import { DashboardShell } from "@/components/DashboardShell";
+import { MyCoursesView } from "@/components/MyCoursesView";
 import { PortfolioView } from "@/components/PortfolioView";
 import { ProfileUpdateView } from "@/components/ProfileUpdateView";
+import { SettingsView } from "@/components/SettingsView";
+import { FindAJobPage } from "@/features/find-a-job";
+import { HireTalentPage, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
+import { Inbox } from "@/features/organization/Inbox";
+import Organization from "@/features/organization/Organization";
+import { Notifications } from "@/features/organization/OrganizationNotifications";
+import { companies, readRecords, workspaceIdentity } from "@/features/organization/model";
+import { noticesChanged, readNotices, type Notice } from "@/features/organization/notifications";
+import orgStyles from "@/features/organization/organization.module.css";
+import { watchWorkspace, workspaceTools } from "@/features/organization/workspace-data";
+import { getActiveSessionAccount } from "@/lib/demo-auth";
 import { SAMPLE_PROFILE_DATA } from "@/lib/sample-profile";
 import type { DemoAccount } from "@/types/auth";
 import type {
   DashboardSection,
+  PortfolioAddon,
   PortfolioTemplate,
   PortfolioTheme,
   ProfileData,
+  ResumeTemplate,
 } from "@/types/profile";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FindAJobPage } from "@/features/find-a-job";
-import { HireTalentPage, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
 
 const FEATURE_SECTIONS: DashboardSection[] = [
   "my-profile",
@@ -50,6 +54,13 @@ export function AuthenticatedDashboard({
   const [portfolioTemplate, setPortfolioTemplate] =
     useState<PortfolioTemplate>("lukas");
   const [portfolioTheme, setPortfolioTheme] = useState<PortfolioTheme>("dark");
+  const [portfolioAddon, setPortfolioAddon] =
+    useState<PortfolioAddon>("default");
+  const [resumeTemplate, setResumeTemplate] =
+    useState<ResumeTemplate>("classic");
+  const [profileVisibility, setProfileVisibility] = useState<
+    "Private" | "Public"
+  >("Private");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Initialize profile from account or sample profile data
@@ -135,6 +146,10 @@ export function AuthenticatedDashboard({
       profile={profile}
       searchQuery={searchQuery}
       credits={credits}
+      profileVisibility={profileVisibility}
+      portfolioAddon={portfolioAddon}
+      onProfileVisibilityChange={setProfileVisibility}
+      onPortfolioAddonChange={setPortfolioAddon}
       onSearchChange={setSearchQuery}
       onSelectSection={(next) => {
         setPanel("");
@@ -157,8 +172,10 @@ export function AuthenticatedDashboard({
           profile={profile}
           template={portfolioTemplate}
           theme={portfolioTheme}
+          addon={portfolioAddon}
           onTemplateChange={setPortfolioTemplate}
           onThemeChange={setPortfolioTheme}
+          onAddonChange={setPortfolioAddon}
           onEditProfile={() => openProfileUpdate(1)}
           onOpenResume={() => openProfileUpdate(3)}
         />
@@ -169,6 +186,14 @@ export function AuthenticatedDashboard({
           key={profileStep}
           profile={profile}
           initialStep={profileStep}
+          portfolioTemplate={portfolioTemplate}
+          portfolioTheme={portfolioTheme}
+          portfolioAddon={portfolioAddon}
+          resumeTemplate={resumeTemplate}
+          onResumeTemplateChange={setResumeTemplate}
+          onTemplateChange={setPortfolioTemplate}
+          onThemeChange={setPortfolioTheme}
+          onAddonChange={setPortfolioAddon}
           onChange={setProfile}
           onOpenPortfolio={() => setSection("my-profile")}
         />
@@ -197,7 +222,29 @@ export function AuthenticatedDashboard({
         />
       )}
 
-      {!FEATURE_SECTIONS.includes(section) && (
+      {section === "settings" && (
+        <SettingsView
+          profile={profile}
+          credits={credits}
+          profileVisibility={profileVisibility}
+          onProfileVisibilityChange={setProfileVisibility}
+          onSelectSection={setSection}
+          onSignOut={onSignOut}
+        />
+      )}
+
+      {section === "my-courses" && (
+        <MyCoursesView
+          profile={profile}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+      )}
+
+      {section !== "my-profile" &&
+        section !== "update-profile" &&
+        section !== "settings" &&
+        section !== "my-courses" && (
         <div className="mx-auto max-w-5xl p-6">
           <div className="rounded-[20px] border border-[#dce6e3] bg-white p-7 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4">

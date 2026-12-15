@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./portfolio-addons.css";
 
 export const metadata: Metadata = {
   title: "JOBSIN-360 | Sign in & Log in",

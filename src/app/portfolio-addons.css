@@ -1,0 +1,216 @@
+/* Portfolio Profession Add-ons: color & styling variants on the same portfolio */
+.pf-addon-root[data-portfolio-addon="teacher"][data-portfolio-theme="light"] {
+  --pf-addon-bg: #faf8f2;
+  --pf-addon-surface: #fffefb;
+  --pf-addon-border: #d4e2da;
+  --pf-addon-accent: #0f766e;
+  --pf-addon-accent-2: #d97706;
+  --pf-addon-soft: rgba(15, 118, 110, 0.12);
+}
+
+.pf-addon-root[data-portfolio-addon="teacher"][data-portfolio-theme="dark"] {
+  --pf-addon-bg: #0b1614;
+  --pf-addon-surface: #10201d;
+  --pf-addon-border: #23473f;
+  --pf-addon-accent: #34d399;
+  --pf-addon-accent-2: #fbbf24;
+  --pf-addon-soft: rgba(52, 211, 153, 0.14);
+}
+
+.pf-addon-root[data-portfolio-addon="digital-marketing"][data-portfolio-theme="light"] {
+  --pf-addon-bg: #fff8f9;
+  --pf-addon-surface: #ffffff;
+  --pf-addon-border: #f3d4dc;
+  --pf-addon-accent: #e11d48;
+  --pf-addon-accent-2: #f97316;
+  --pf-addon-soft: rgba(225, 29, 72, 0.11);
+}
+
+.pf-addon-root[data-portfolio-addon="digital-marketing"][data-portfolio-theme="dark"] {
+  --pf-addon-bg: #130a14;
+  --pf-addon-surface: #1d1020;
+  --pf-addon-border: #4b2349;
+  --pf-addon-accent: #fb7185;
+  --pf-addon-accent-2: #fb923c;
+  --pf-addon-soft: rgba(251, 113, 133, 0.15);
+}
+
+.pf-addon-root[data-portfolio-addon="animation"][data-portfolio-theme="light"] {
+  --pf-addon-bg: #f6f3ff;
+  --pf-addon-surface: #ffffff;
+  --pf-addon-border: #ddd2fe;
+  --pf-addon-accent: #7c3aed;
+  --pf-addon-accent-2: #ec4899;
+  --pf-addon-soft: rgba(124, 58, 237, 0.12);
+}
+
+.pf-addon-root[data-portfolio-addon="animation"][data-portfolio-theme="dark"] {
+  --pf-addon-bg: #0b0718;
+  --pf-addon-surface: #130d27;
+  --pf-addon-border: #3c2a6e;
+  --pf-addon-accent: #a78bfa;
+  --pf-addon-accent-2: #f472b6;
+  --pf-addon-soft: rgba(167, 139, 250, 0.16);
+}
+
+.pf-addon-root[data-portfolio-addon="hr"][data-portfolio-theme="light"] {
+  --pf-addon-bg: #f3f6fb;
+  --pf-addon-surface: #ffffff;
+  --pf-addon-border: #cfdcf0;
+  --pf-addon-accent: #1d4ed8;
+  --pf-addon-accent-2: #0d9488;
+  --pf-addon-soft: rgba(29, 78, 216, 0.11);
+}
+
+.pf-addon-root[data-portfolio-addon="hr"][data-portfolio-theme="dark"] {
+  --pf-addon-bg: #091120;
+  --pf-addon-surface: #0f1a2e;
+  --pf-addon-border: #243b61;
+  --pf-addon-accent: #60a5fa;
+  --pf-addon-accent-2: #2dd4bf;
+  --pf-addon-soft: rgba(96, 165, 250, 0.15);
+}
+
+/* Typography, canvas textures & card personality per add-on */
+.pf-addon-root[data-portfolio-addon="teacher"] > div {
+  background-image:
+    linear-gradient(to right, var(--pf-addon-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--pf-addon-soft) 1px, transparent 1px) !important;
+  background-size: 36px 36px !important;
+}
+
+.pf-addon-root[data-portfolio-addon="teacher"] h1,
+.pf-addon-root[data-portfolio-addon="teacher"] h2,
+.pf-addon-root[data-portfolio-addon="teacher"] h3,
+.pf-addon-root[data-portfolio-addon="teacher"] h4 {
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+  letter-spacing: -0.01em;
+}
+
+.pf-addon-root[data-portfolio-addon="teacher"] aside,
+.pf-addon-root[data-portfolio-addon="teacher"] article {
+  border-radius: 12px !important;
+  border-left: 5px solid var(--pf-addon-accent) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="digital-marketing"] > div {
+  background-image: radial-gradient(var(--pf-addon-soft) 1.5px, transparent 1.5px) !important;
+  background-size: 22px 22px !important;
+}
+
+.pf-addon-root[data-portfolio-addon="digital-marketing"] h1,
+.pf-addon-root[data-portfolio-addon="digital-marketing"] h2 {
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.pf-addon-root[data-portfolio-addon="digital-marketing"] aside,
+.pf-addon-root[data-portfolio-addon="digital-marketing"] article {
+  border-radius: 14px !important;
+  border-width: 2px !important;
+  box-shadow: 6px 6px 0 var(--pf-addon-soft) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="animation"] > div {
+  background-image:
+    radial-gradient(circle at 18% 20%, rgba(167, 139, 250, 0.14), transparent 40%),
+    radial-gradient(circle at 82% 75%, rgba(236, 72, 153, 0.12), transparent 42%) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="animation"] aside,
+.pf-addon-root[data-portfolio-addon="animation"] article {
+  border-radius: 30px !important;
+  box-shadow: 0 14px 36px -10px var(--pf-addon-soft), 0 0 0 1px var(--pf-addon-soft) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="hr"] > div {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 64px,
+    rgba(29, 78, 216, 0.03) 64px,
+    rgba(29, 78, 216, 0.03) 65px
+  ) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="hr"] aside,
+.pf-addon-root[data-portfolio-addon="hr"] article {
+  border-radius: 8px !important;
+  border-top: 4px solid var(--pf-addon-accent) !important;
+  box-shadow: 0 8px 24px -10px var(--pf-addon-soft) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="teacher"] .pf-empty-box {
+  border-radius: 12px !important;
+  border: 2px dashed var(--pf-addon-border) !important;
+  border-left: 5px solid var(--pf-addon-accent) !important;
+  background-color: var(--pf-addon-surface) !important;
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
+.pf-addon-root[data-portfolio-addon="digital-marketing"] .pf-empty-box {
+  border-radius: 14px !important;
+  border: 2px solid var(--pf-addon-border) !important;
+  background-color: var(--pf-addon-surface) !important;
+  box-shadow: 5px 5px 0 var(--pf-addon-soft) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="animation"] .pf-empty-box {
+  border-radius: 28px !important;
+  border: 2px dotted var(--pf-addon-accent) !important;
+  background-color: var(--pf-addon-surface) !important;
+  box-shadow: 0 0 24px var(--pf-addon-soft) !important;
+}
+
+.pf-addon-root[data-portfolio-addon="hr"] .pf-empty-box {
+  border-radius: 8px !important;
+  border: 1px solid var(--pf-addon-border) !important;
+  border-top: 3px solid var(--pf-addon-accent) !important;
+  background-color: var(--pf-addon-surface) !important;
+}
+
+/* Apply add-on palette across secondary template canvases & accents */
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) > div {
+  background-color: var(--pf-addon-bg) !important;
+}
+
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#3c8ef7]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#176b5b]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#990011]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#4A90E2]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#2563eb]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#60a5fa]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#67abff]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#0066cc]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="text-[#007cff]"] {
+  color: var(--pf-addon-accent) !important;
+}
+
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#3c8ef7]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#176b5b]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#990011]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#2563eb]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#007cff]"] {
+  background-color: var(--pf-addon-accent) !important;
+}
+
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="border-[#3c8ef7]/60"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="border-[#176b5b]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="border-[#67abff]/60"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="border-[#007cff]"] {
+  border-color: var(--pf-addon-accent) !important;
+}
+
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#e8f5ef]"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#3c8ef7]/15"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#3c8ef7]/20"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#176b5b]/10"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#176b5b]/15"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="bg-[#2563eb]/15"],
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="hover:bg-[#3c8ef7]/10"]:hover,
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="hover:bg-[#176b5b]/10"]:hover,
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="hover:bg-[#67abff]/15"]:hover,
+.pf-addon-root[data-portfolio-addon]:not([data-portfolio-addon="default"]) [class~="hover:bg-[#007cff]/10"]:hover {
+  background-color: var(--pf-addon-soft) !important;
+}

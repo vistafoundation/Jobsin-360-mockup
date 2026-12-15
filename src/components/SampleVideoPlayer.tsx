@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatDuration } from "@/lib/sample-profile";
 
 interface SampleVideoPlayerProps {
@@ -9,71 +9,133 @@ interface SampleVideoPlayerProps {
   subtitle?: string;
   totalSeconds?: number;
   compact?: boolean;
+  avatarUrl?: string;
+  speakerName?: string;
 }
 
-const GUIDANCE_CHAPTERS: Record<
-  NonNullable<SampleVideoPlayerProps["variant"]>,
-  { at: number; heading: string; tip: string }[]
+const VIDEO_SOURCES: Record<
+  "primary" | "secondary1" | "secondary2",
+  { src: string; speech: string }
 > = {
-  guidance: [
-    {
-      at: 0,
-      heading: "Sample AI video",
-      tip: "Professional introduction example — Step 1: Name, role & background (0:00–0:45)",
-    },
-    {
-      at: 8,
-      heading: "Highlight core strengths",
-      tip: "Step 2: Share 2–3 key skills, achievements & real impact (0:45–2:00)",
-    },
-    {
-      at: 17,
-      heading: "Close with next goals",
-      tip: "Step 3: Mention what opportunities or collaborations you seek (2:00–3:00)",
-    },
-  ],
-  primary: [
-    {
-      at: 0,
-      heading: "Get to Know Me",
-      tip: "Hi! I'm Aarav Menon — Full Stack Product Engineer & Educator based in Bengaluru.",
-    },
-    {
-      at: 9,
-      heading: "Engineering & Teaching",
-      tip: "7+ years building TypeScript & Next.js learning platforms for 120K+ learners.",
-    },
-    {
-      at: 18,
-      heading: "Let's Build Together",
-      tip: "Focused on resilient architectures, mentoring, and clean product experiences.",
-    },
-  ],
-  secondary1: [
-    {
-      at: 0,
-      heading: "Teaching & Architecture Demo",
-      tip: "Walkthrough: Designing modular real-time classroom state in React & Next.js.",
-    },
-    {
-      at: 12,
-      heading: "Live Code & Mentoring",
-      tip: "Breaking down complex distributed concepts into interactive visual steps.",
-    },
-  ],
-  secondary2: [
-    {
-      at: 0,
-      heading: "Product & Portfolio Case Study",
-      tip: "How SkillPulse & DocuCraft streamline candidate discovery and ATS resumes.",
-    },
-    {
-      at: 12,
-      heading: "Measured Impact",
-      tip: "45% faster screening turnaround and seamless light/dark portfolio publishing.",
-    },
-  ],
+  primary: {
+    src: "/videos/primary-intro.mp4",
+    speech:
+      "Hi, I am Aarav Menon, a Full Stack Product Engineer and Educator in Bengaluru. Over the past seven years I have built TypeScript and Next.js platforms serving over one hundred twenty thousand learners.",
+  },
+  secondary1: {
+    src: "/videos/teaching-demo.mp4",
+    speech:
+      "Welcome to this architecture walkthrough. Let's look at how modular React components and real-time state make live online classrooms simple, responsive, and easy for students to follow.",
+  },
+  secondary2: {
+    src: "/videos/case-study.mp4",
+    speech:
+      "In this product case study, we explore how SkillPulse and DocuCraft organize candidate profiles, structured portfolios, and resume exports while reducing screening turnaround time.",
+  },
 };
+
+const GUIDANCE_CHAPTERS = [
+  {
+    at: 0,
+    heading: "Sample AI video",
+    tip: "Professional introduction example — Step 1: Name, role & background (0:00–0:45)",
+  },
+  {
+    at: 8,
+    heading: "Highlight core strengths",
+    tip: "Step 2: Share 2–3 key skills, achievements & real impact (0:45–2:00)",
+  },
+  {
+    at: 17,
+    heading: "Close with next goals",
+    tip: "Step 3: Mention what opportunities or collaborations you seek (2:00–3:00)",
+  },
+];
+
+/** Picks the clearest available English speech synthesis voice in the browser. */
+function pickEnglishVoice(
+  voices: SpeechSynthesisVoice[]
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  return (
+    voices.find(
+      (v) =>
+        /en[-_](IN|GB|US)/i.test(v.lang) &&
+        /natural|neural|google|ravi|prabhat|mark|david/i.test(v.name)
+    ) ??
+    voices.find((v) => /en[-_](IN|GB|US)/i.test(v.lang)) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ??
+    voices[0]
+  );
+}
+
+/** Real MP4 speaking video player for profile video slots with synchronized browser speech. */
+function SpeakingVideoPlayer({
+  variant,
+  compact,
+}: {
+  variant: "primary" | "secondary1" | "secondary2";
+  compact: boolean;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const { src, speech } = VIDEO_SOURCES[variant];
+
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  useEffect(() => stopSpeech, [stopSpeech]);
+
+  const startSpeech = useCallback(() => {
+    const vid = videoRef.current;
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      (vid && (vid.muted || vid.volume === 0))
+    ) {
+      return;
+    }
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(speech);
+    const voice = pickEnglishVoice(synth.getVoices());
+    if (voice) utterance.voice = voice;
+    utterance.rate = 0.98;
+    utterance.volume = vid ? vid.volume : 1;
+    synth.speak(utterance);
+  }, [speech]);
+
+  const handleVolumeChange = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.muted || vid.volume === 0) {
+      stopSpeech();
+    } else if (!vid.paused) {
+      startSpeech();
+    }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#1a4348] bg-black shadow-sm">
+      <video
+        ref={videoRef}
+        src={src}
+        controls
+        playsInline
+        preload="metadata"
+        onPlay={startSpeech}
+        onPause={stopSpeech}
+        onEnded={stopSpeech}
+        onVolumeChange={handleVolumeChange}
+        className={`aspect-video w-full bg-black object-cover ${
+          compact ? "" : "max-h-[360px]"
+        }`}
+      />
+    </div>
+  );
+}
 
 export function SampleVideoPlayer({
   variant = "guidance",
@@ -87,7 +149,7 @@ export function SampleVideoPlayer({
   const [muted, setMuted] = useState(false);
 
   useEffect(() => {
-    if (!playing) return;
+    if (variant !== "guidance" || !playing) return;
     const timer = window.setInterval(() => {
       setElapsed((prev) => {
         if (prev + 1 >= totalSeconds) {
@@ -98,11 +160,15 @@ export function SampleVideoPlayer({
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [playing, totalSeconds]);
+  }, [variant, playing, totalSeconds]);
 
-  const chapters = GUIDANCE_CHAPTERS[variant];
+  if (variant !== "guidance") {
+    return <SpeakingVideoPlayer variant={variant} compact={compact} />;
+  }
+
   const currentChapter =
-    [...chapters].reverse().find((c) => elapsed >= c.at) ?? chapters[0];
+    [...GUIDANCE_CHAPTERS].reverse().find((c) => elapsed >= c.at) ??
+    GUIDANCE_CHAPTERS[0];
   const progressPct = Math.min(100, (elapsed / totalSeconds) * 100);
 
   return (
@@ -112,7 +178,6 @@ export function SampleVideoPlayer({
           compact ? "min-h-[175px] p-4" : "min-h-[235px] p-5"
         }`}
       >
-        {/* Top Watermark */}
         <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider text-[#8ec6bc]">
           <span>VISTA LEARNING / VIDEO RESUME</span>
           <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] text-[#b4e8dc]">
@@ -120,7 +185,6 @@ export function SampleVideoPlayer({
           </span>
         </div>
 
-        {/* Center Guidance Message */}
         <div className="my-auto py-3">
           <div
             className={`font-semibold tracking-tight text-white ${
@@ -134,9 +198,7 @@ export function SampleVideoPlayer({
           </p>
         </div>
 
-        {/* Interactive Player Controls */}
         <div>
-          {/* Seek Bar */}
           <div
             className="mb-2.5 h-1.5 w-full cursor-pointer overflow-hidden rounded-full bg-white/20"
             onClick={(e) => {
