@@ -6,10 +6,15 @@ import { PortfolioView } from "@/components/PortfolioView";
 import { ProfileUpdateView } from "@/components/ProfileUpdateView";
 import { SettingsView } from "@/components/SettingsView";
 import { FindAJobPage } from "@/features/find-a-job";
-import { HireTalentPage, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
-import { Inbox } from "@/features/organization/Inbox";
+import { HireTalentPage, openHireTalentTab, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
+import { getProfileSnapshot, subscribeProfile } from "@/features/find-a-job";
+import { updateCareer } from "@/features/find-a-job/jobs/services/careerStore";
+import type { FindJobTab } from "@/features/find-a-job/jobs/types";
+import type { HubTab } from "@/features/hire-talent/types";
+import { InboxView } from "@/features/inbox";
+import { NotificationsView, noticeScope, useRecruitmentNoticeSync, type NoticeContext } from "@/features/notifications";
+import { loadMyProfile, saveMyProfile, withFindJobEdits, type StoredProfile } from "@/features/profile-sync";
 import Organization from "@/features/organization/Organization";
-import { Notifications } from "@/features/organization/OrganizationNotifications";
 import { companies, readRecords, workspaceIdentity } from "@/features/organization/model";
 import { noticesChanged, readNotices, type Notice } from "@/features/organization/notifications";
 import orgStyles from "@/features/organization/organization.module.css";
@@ -26,7 +31,8 @@ import type {
   ResumeTemplate,
 } from "@/types/profile";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const FEATURE_SECTIONS: DashboardSection[] = [
   "my-profile",
@@ -63,16 +69,29 @@ export function AuthenticatedDashboard({
   >("Private");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Initialize profile from account or sample profile data
-  const [profile, setProfile] = useState<ProfileData>(() => ({
-    ...SAMPLE_PROFILE_DATA,
-    fullName:
-      account.name && account.name !== "Demo User"
-        ? account.name
-        : SAMPLE_PROFILE_DATA.fullName,
-    email: account.email || SAMPLE_PROFILE_DATA.email,
-    location: account.location || SAMPLE_PROFILE_DATA.location,
-  }));
+  // Per-user key for the Find a Job / Hire Talent feature's local storage.
+  const accountKey = account.authkey || account.email || account.mobile || "guest";
+  const router = useRouter();
+
+  // My Profile: saved per account (survives reload) and shared with Find a Job / Hire Talent.
+  const [storedProfile, setStoredProfile] = useState<StoredProfile>(() => loadMyProfile(accountKey) ?? {
+    savedAt: "",
+    profile: {
+      ...SAMPLE_PROFILE_DATA,
+      fullName:
+        account.name && account.name !== "Demo User"
+          ? account.name
+          : SAMPLE_PROFILE_DATA.fullName,
+      email: account.email || SAMPLE_PROFILE_DATA.email,
+      location: account.location || SAMPLE_PROFILE_DATA.location,
+    },
+  });
+  const findJobProfile = useSyncExternalStore(subscribeProfile, () => getProfileSnapshot(accountKey), () => null);
+  const profile = useMemo(() => withFindJobEdits(storedProfile, findJobProfile), [storedProfile, findJobProfile]);
+  function setProfile(next: ProfileData) {
+    setStoredProfile(saveMyProfile(accountKey, profile, next));
+  }
+  useRecruitmentNoticeSync(accountKey);
 
   const [panel, setPanel] = useState(initialPanel ?? "");
   const [tab, setTab] = useState(initialTab ?? "Overview");
@@ -104,13 +123,33 @@ export function AuthenticatedDashboard({
   }, [account]);
   const current = list.find(org => org.id === initialOrganization || workspaceIdentity(org.id, account.authkey ?? "") === initialOrganization);
   const pendingNotices = notices.filter(notice => !notice.read).length;
-  const noticesView = <div className={orgStyles.page}><div className={orgStyles.content}><section className={orgStyles.panel}>
-    <Notifications account={account.authkey ?? ""} notices={notices} />
-  </section></div></div>;
+  // Inside an organization workspace only that organization's notices count (M18: counts per context).
+  const workspaceScope = initialOrganization ? "org:" + workspaceIdentity(current?.id ?? initialOrganization, accountKey) : "";
+  const workspacePending = notices.filter(notice => !notice.read && noticeScope(notice) === workspaceScope).length;
+  const noticeContexts: NoticeContext[] = [
+    { scope: "personal", label: "Personal" },
+    { scope: "hiring", label: "Personal hiring" },
+    ...list.filter(org => !org.pending).map(org => ({ scope: "org:" + workspaceIdentity(org.id, accountKey), label: org.name })),
+  ];
+  function openNotice(url: string) {
+    // "section:<section>:<tab>[:<context>]" opens a screen of this dashboard; anything else is a route.
+    if (!url.startsWith("section:")) return router.push(url);
+    const [, target, tab, contextId] = url.split(":");
+    setPanel("");
+    if (target === "find-a-job") {
+      if (tab) updateCareer(accountKey, s => ({ ...s, lastTab: tab as FindJobTab }));
+      setSection("find-a-job");
+    } else if (target === "hire-talent") {
+      if (tab) openHireTalentTab(accountKey, tab as HubTab, contextId);
+      setSection("hire-talent");
+    }
+  }
+  const noticesView = initialOrganization ? <div className={orgStyles.page}><div className={orgStyles.content}><section className={orgStyles.panel}>
+    <NotificationsView accountKey={accountKey} notices={notices} contexts={noticeContexts}
+      lockedScope={workspaceScope} onOpen={n => openNotice(n.url)} />
+  </section></div></div> : <NotificationsView accountKey={accountKey} notices={notices} contexts={noticeContexts} onOpen={n => openNotice(n.url)} />;
   const navItem = "block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-white/90 transition hover:bg-white/10 focus-visible:outline aria-[current=page]:bg-white/15 aria-[current=page]:font-semibold";
   function returnToDashboard() { setPanel(""); setSection("my-profile"); }
-  // Per-user key for the Find a Job / Hire Talent feature's local storage.
-  const accountKey = account.authkey || account.email || account.mobile || "guest";
   const credits = usePersonalRecruitmentCredits(accountKey);
 
   function openProfileUpdate(step: 1 | 2 | 3 = 1) {
@@ -138,7 +177,7 @@ export function AuthenticatedDashboard({
         </div>
         {current && workspaceTools(current).map(tool =>
           <button className={navItem} key={tool} aria-current={tab === tool ? "page" : undefined} onClick={() => { setTab(tool); close(); }}>
-            {tool}{tool === "Notifications" && pendingNotices > 0 ? " (" + pendingNotices + ")" : ""}
+            {tool}{tool === "Notifications" && workspacePending > 0 ? " (" + workspacePending + ")" : ""}
           </button>)}
       </> } : undefined}
       unreadNotifications={pendingNotices}
@@ -166,7 +205,7 @@ export function AuthenticatedDashboard({
     >
       {((initialOrganization && tab === "Notifications") || (!initialOrganization && !panel && section === "notifications")) ? noticesView : initialOrganization || panel ? <Organization key={initialOrganization ?? panel} id={initialOrganization} panel={panel} tab={tab}
         onBack={returnToDashboard} onSelect={setTab} onChanged={() => setRevision(value => value + 1)} /> :
-      section === "my-inbox" ? <div className="p-6"><Inbox /></div> : <>
+      section === "my-inbox" ? <InboxView accountKey={accountKey} /> : <>
       {section === "my-profile" && (
         <PortfolioView
           profile={profile}
@@ -241,8 +280,7 @@ export function AuthenticatedDashboard({
         />
       )}
 
-      {section !== "my-profile" &&
-        section !== "update-profile" &&
+      {!FEATURE_SECTIONS.includes(section) &&
         section !== "settings" &&
         section !== "my-courses" && (
         <div className="mx-auto max-w-5xl p-6">

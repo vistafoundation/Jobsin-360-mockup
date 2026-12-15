@@ -18,7 +18,7 @@ import type { Application as SeekerApplication, CareerState } from "@/features/f
 import { TALENT_BY_ID, type TalentCandidate } from "../data/mockCandidates";
 import type { HirerApplication, HireTalentState, Submission } from "../types";
 import { ME } from "./applicantService";
-import { htNow, scopedData, withScoped } from "./htStore";
+import { getHireTalentSnapshot, htNow, scopedData, SHARED_OWNER, updateHireTalent, withScoped } from "./htStore";
 import { parseFindJobVacancyId } from "./jobBoard";
 
 /** Find a Job's storage namespace for candidate career data (read to find applicants). */
@@ -63,11 +63,29 @@ function incomingFor(ownerAccountKey: string): Incoming[] {
     const career = getCareerSnapshot(seekerKey);
     for (const app of Object.values(career.applications ?? {})) {
       const target = parseFindJobVacancyId(app.vacancyId);
-      if (target && target.accountKey === ownerAccountKey) out.push({ seekerKey, app, contextId: target.contextId, vacancyId: target.vacancyId });
+      // Organization jobs are shared by every member; any member's session keeps them in sync.
+      if (target && (target.accountKey === ownerAccountKey || target.accountKey === SHARED_OWNER)) out.push({ seekerKey, app, contextId: target.contextId, vacancyId: target.vacancyId });
     }
   }
   return out;
 }
+
+// ───────────── chat mirroring (M17 stand-in: one conversation seen from both inboxes) ─────────────
+
+type ChatMessage = { from: "me" | "them" | "system"; text: string; at: string };
+
+/** The seeker's conversation for an accepted application interest. */
+const seekerConversationKey = (app: SeekerApplication) =>
+  app.interest?.status === "ACCEPTED" ? `app:${app.id}:rev:${app.interest.submissionRevision}` : null;
+
+/** Messages the other side wrote ("me" there) that are not in `target` yet, as "them" here. */
+function missingFrom(source: ChatMessage[], target: ChatMessage[]): ChatMessage[] {
+  return source
+    .filter((m) => m.from === "me" && !target.some((t) => t.at === m.at && t.text === m.text))
+    .map((m) => ({ ...m, from: "them" as const }));
+}
+
+const byTime = (a: ChatMessage, b: ChatMessage) => a.at.localeCompare(b.at);
 
 // ───────────── applicant profile (from the shared snapshot only) ─────────────
 
@@ -161,7 +179,9 @@ export function findJobApplicantsSignature(ownerAccountKey: string, state: HireT
     const candidate = candidateFrom(seekerKey, app, { profession: v.fields.profession, city: v.fields.city });
     const known = TALENT_BY_ID.get(candidate.id);
     if (!known || known.details.fullName !== candidate.details.fullName || known.resume !== candidate.resume) TALENT_BY_ID.set(candidate.id, candidate);
-    parts.push([app.id, app.submissionCount, app.state, app.stage, app.viewedAt ? 1 : 0, app.interest?.status ?? "", app.interest?.submissionRevision ?? ""].join("|"));
+    const chatKey = seekerConversationKey(app);
+    const chatLength = chatKey ? (getCareerSnapshot(seekerKey).conversations?.[chatKey]?.messages.length ?? 0) : 0;
+    parts.push([app.id, app.submissionCount, app.state, app.stage, app.viewedAt ? 1 : 0, app.interest?.status ?? "", app.interest?.submissionRevision ?? "", chatLength].join("|"));
   }
   return parts.sort().join(";");
 }
@@ -259,6 +279,19 @@ export function pullFindJobApplications(ownerAccountKey: string, state: HireTale
       const app2 = updated;
       next = withScoped(next, contextId, (d) => ({ ...d, applications: { ...d.applications, [app2.id]: app2 } }));
     }
+    // Messages the candidate sent from Find a Job reach the hirer's conversation.
+    const chatKey = seekerConversationKey(app);
+    const seekerChat = chatKey ? getCareerSnapshot(seekerKey).conversations?.[chatKey] : undefined;
+    const hirerChat = scopedData(next, contextId).conversations[`app:${id}`];
+    if (seekerChat && hirerChat) {
+      const add = missingFrom(seekerChat.messages, hirerChat.messages);
+      if (add.length) {
+        next = withScoped(next, contextId, (d) => ({
+          ...d,
+          conversations: { ...d.conversations, [hirerChat.key]: { ...hirerChat, messages: [...hirerChat.messages, ...add].sort(byTime) } },
+        }));
+      }
+    }
   }
   return next;
 }
@@ -273,8 +306,25 @@ export function pushToFindJob(state: HireTalentState): void {
       const ref = parseApplicationId(a.id);
       if (!ref) continue;
       const seekerApp = getCareerSnapshot(ref.seekerKey).applications?.[ref.seekerAppId];
-      if (!seekerApp || seekerApp.state !== "ACTIVE" || seekerApp.submissionCount !== a.activeRevision) continue;
+      if (!seekerApp) continue;
       const steps: ((s: CareerState) => CareerState)[] = [];
+      // Messages the hirer sent reach the candidate's Find a Job conversation.
+      const chatKey = seekerConversationKey(seekerApp);
+      const hirerChat = data.conversations[`app:${a.id}`];
+      if (chatKey && hirerChat) {
+        const seekerChat = getCareerSnapshot(ref.seekerKey).conversations?.[chatKey];
+        const add = seekerChat ? missingFrom(hirerChat.messages, seekerChat.messages) : [];
+        if (seekerChat && add.length) {
+          steps.push((s) => {
+            const c = s.conversations[chatKey];
+            return c ? { ...s, conversations: { ...s.conversations, [chatKey]: { ...c, messages: [...c.messages, ...missingFrom(hirerChat.messages, c.messages)].sort(byTime) } } } : s;
+          });
+        }
+      }
+      if (seekerApp.state !== "ACTIVE" || seekerApp.submissionCount !== a.activeRevision) {
+        if (steps.length) bySeeker.set(ref.seekerKey, [...(bySeeker.get(ref.seekerKey) ?? []), ...steps]);
+        continue;
+      }
       if (a.viewedAt && !seekerApp.viewedAt) steps.push((s) => simulateViewed(s, ref.seekerAppId));
       if (a.stage !== seekerApp.stage) steps.push((s) => simulateStage(s, ref.seekerAppId, a.stage));
       const seekerHasInterest = seekerApp.interest?.submissionRevision === seekerApp.submissionCount;
@@ -289,4 +339,10 @@ export function pushToFindJob(state: HireTalentState): void {
       // A rejected mirror step leaves the seeker's data unchanged; the next sync retries.
     }
   }
+}
+
+/** Runs both directions once for this account (used by the inbox, which may be open without Hire Talent). */
+export function syncRecruitmentChats(accountKey: string): void {
+  updateHireTalent(accountKey, (s) => pullFindJobApplications(accountKey, s));
+  pushToFindJob(getHireTalentSnapshot(accountKey));
 }

@@ -15,6 +15,8 @@ import {
   updateHireTalent,
 } from "../services/htStore";
 import { effectiveFacts, verifiedContacts } from "../services/ownerAdapters";
+import { settleOrgCredits, syncOrgBalances } from "../services/orgCredits";
+import { watchWorkspace } from "@/features/organization/workspace-data";
 import { authorizeSelection, listContextOptions, runMaintenance, PERSONAL_CONTEXT_ID, type AuthorizedScope } from "../services/contextService";
 import { errorMessage } from "../services/errors";
 import type { HireTalentState } from "../types";
@@ -70,8 +72,24 @@ export function useHireTalent(accountKey: string) {
     updateHireTalent(accountKey, (s) => runMaintenance(s, facts));
   }, [accountKey, facts, realNow]);
 
+  // My Organization → Hire Talent: organization credit balances (Owner purchases, allocations).
+  useEffect(() => {
+    if (!isClient) return;
+    const refresh = () => {
+      updateHireTalent(accountKey, (s) => syncOrgBalances(accountKey, s));
+    };
+    refresh();
+    return watchWorkspace(refresh);
+  }, [accountKey, isClient]);
+
   const commit = useCallback(
-    (updater: (s: HireTalentState) => HireTalentState) => updateHireTalent(accountKey, updater),
+    (updater: (s: HireTalentState) => HireTalentState) => {
+      // Spend organization credits as managed in My Organization (refresh first, settle after).
+      const before = updateHireTalent(accountKey, (s) => syncOrgBalances(accountKey, s));
+      const after = updateHireTalent(accountKey, updater);
+      settleOrgCredits(accountKey, before, after);
+      return after;
+    },
     [accountKey]
   );
 

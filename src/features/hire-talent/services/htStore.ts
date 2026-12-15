@@ -7,6 +7,8 @@
  *   jobsin360:hire-talent:v1:<accountKey>                  profile, contexts, company authorization, demo settings
  *   jobsin360:hire-talent:v1:<accountKey>:ctx:<contextId>  one hiring context's records (isolation boundary)
  *   jobsin360:hire-talent:v1:<accountKey>:payer:<payerId>  one payer's mock credit ledger
+ *   jobsin360:hire-talent:v1:org:ctx:<org-…>                one ORGANIZATION context, shared by every member
+ *   jobsin360:hire-talent:v1:org:payer:<org-…>              that organization's ledger (balance funded by My Organization)
  */
 
 import type {
@@ -22,6 +24,33 @@ import type {
 const PREFIX = "jobsin360:hire-talent:v1:";
 /** Storage namespace, read by the public job board (jobBoard.ts). */
 export const HIRE_TALENT_STORAGE_PREFIX = PREFIX;
+
+/** Organization hiring contexts (`org-<workspace id>`) are stored once per organization, not per member. */
+export const ORG_CONTEXT_PREFIX = "org-";
+/** Pseudo-owner used in storage keys and job ids for organization contexts. */
+export const SHARED_OWNER = "org";
+export const isSharedContext = (id: string) => id.startsWith(ORG_CONTEXT_PREFIX);
+export const orgContextId = (workspaceId: string) => `${ORG_CONTEXT_PREFIX}${workspaceId}`;
+
+const ctxKey = (accountKey: string, id: string) =>
+  `${PREFIX}${isSharedContext(id) ? SHARED_OWNER : accountKey}:ctx:${id}`;
+const payerKey = (accountKey: string, id: string) =>
+  `${PREFIX}${isSharedContext(id) ? SHARED_OWNER : accountKey}:payer:${id}`;
+
+/** Ids of every shared organization context / payer saved in this browser. */
+function sharedIds(kind: "ctx" | "payer"): string[] {
+  const mark = `${PREFIX}${SHARED_OWNER}:${kind}:`;
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith(mark)) ids.push(k.slice(mark.length));
+    }
+  } catch {
+    // storage unavailable
+  }
+  return ids;
+}
 
 export const EMPTY_HIRING_PREFERENCES: HiringPreferences = {
   skills: [],
@@ -137,13 +166,14 @@ function readState(accountKey: string): HireTalentState {
   const root = safeGet(PREFIX + accountKey) as (Omit<RootRecord, "lastTab"> & { lastTab: RootRecord["lastTab"] | "videos" }) | null;
   if (!root || root.version !== 1) return fresh;
   const scoped: Record<string, ContextData> = {};
-  for (const id of root.contextIds ?? []) {
-    const data = safeGet(`${PREFIX}${accountKey}:ctx:${id}`) as ContextData | null;
+  // Shared organization contexts are always read fresh; access is still checked per selection (authorizeSelection).
+  for (const id of new Set([...(root.contextIds ?? []), ...sharedIds("ctx")])) {
+    const data = safeGet(ctxKey(accountKey, id)) as ContextData | null;
     if (data) scoped[id] = { ...createContextData(), ...data };
   }
   const payers: Record<string, PayerAccount> = {};
-  for (const id of root.payerIds ?? []) {
-    const data = safeGet(`${PREFIX}${accountKey}:payer:${id}`) as PayerAccount | null;
+  for (const id of new Set([...(root.payerIds ?? []), ...sharedIds("payer")])) {
+    const data = safeGet(payerKey(accountKey, id)) as PayerAccount | null;
     if (data) payers[id] = { ...createPayer(id), ...data };
   }
   const { contextIds: _c, payerIds: _p, ...rest } = root;
@@ -175,12 +205,21 @@ function writeState(prev: HireTalentState | null, next: HireTalentState): boolea
     const { scoped, payers, ...rest } = next;
     const root: RootRecord = { ...rest, contextIds: Object.keys(scoped), payerIds: Object.keys(payers) };
     window.localStorage.setItem(key, JSON.stringify(root));
+    let sharedChanged = false;
     for (const [id, data] of Object.entries(scoped)) {
-      if (prev?.scoped[id] !== data) window.localStorage.setItem(`${key}:ctx:${id}`, JSON.stringify(data));
+      if (prev?.scoped[id] !== data) {
+        window.localStorage.setItem(ctxKey(next.accountKey, id), JSON.stringify(data));
+        sharedChanged ||= isSharedContext(id);
+      }
     }
     for (const [id, data] of Object.entries(payers)) {
-      if (prev?.payers[id] !== data) window.localStorage.setItem(`${key}:payer:${id}`, JSON.stringify(data));
+      if (prev?.payers[id] !== data) {
+        window.localStorage.setItem(payerKey(next.accountKey, id), JSON.stringify(data));
+        sharedChanged ||= isSharedContext(id);
+      }
     }
+    // Other members' cached copies of the organization's records are now stale.
+    if (sharedChanged) for (const other of [...cache.keys()]) if (other !== next.accountKey) cache.delete(other);
     storageError = null;
     return true;
   } catch {
@@ -223,7 +262,8 @@ function attachCrossTab() {
   window.addEventListener("storage", (event) => {
     if (!event.key || !event.key.startsWith(PREFIX)) return;
     const accountKey = event.key.slice(PREFIX.length).split(":ctx:")[0].split(":payer:")[0];
-    cache.set(accountKey, readState(accountKey));
+    if (accountKey === SHARED_OWNER) cache.clear();
+    else cache.set(accountKey, readState(accountKey));
     notify();
   });
 }

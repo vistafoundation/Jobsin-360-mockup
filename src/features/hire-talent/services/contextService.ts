@@ -96,7 +96,7 @@ export function listContextOptions(accountKey: string, state: HireTalentState, f
         ? undefined
         : m.authorized
           ? "Your organization role does not include recruitment permission."
-          : "Your organization membership is not authorized yet.",
+          : "This organization is waiting for verification in My Organization.",
     });
   }
   return options;

@@ -415,7 +415,10 @@ export function respondToInterest(
         readOnly: false,
         messages: [
           { from: "system", text: "You accepted the hirer's interest. You can now talk here — interviews and offers are arranged in chat.", at },
-          { from: "them", text: `Hello! Thanks for accepting. We'd like to discuss the ${app.vacancySummary.title} role with you.`, at },
+          // Sample jobs get a simulated greeting; Hire Talent jobs (`ht:` ids) have a real hirer who replies in their inbox.
+          ...(app.vacancyId.startsWith("ht:")
+            ? []
+            : [{ from: "them" as const, text: `Hello! Thanks for accepting. We'd like to discuss the ${app.vacancySummary.title} role with you.`, at }]),
         ],
       },
     };

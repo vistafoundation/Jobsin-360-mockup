@@ -222,11 +222,14 @@ export function HireHub({
   accountKey,
   onOpenFindJob,
   onEditProfile,
+  lockedContext = false,
 }: {
   api: HireTalentApi;
   accountKey: string;
   onOpenFindJob: () => void;
   onEditProfile: (step: 1 | 2) => void;
+  /** Opened inside an organization workspace: the hiring context cannot be switched here. */
+  lockedContext?: boolean;
 }) {
   const { state, scope, data, commit, facts, contextOptions, scopeError, storageError, contacts } = api;
   const toast = useToast();
@@ -438,7 +441,7 @@ export function HireHub({
                 </button>
               </div>
             </div>
-            <ContextSwitcher options={contextOptions} current={current} onPick={pick} />
+            {!lockedContext && <ContextSwitcher options={contextOptions} current={current} onPick={pick} />}
           </div>
         </section>
 

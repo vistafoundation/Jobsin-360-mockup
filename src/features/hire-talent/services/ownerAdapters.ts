@@ -5,12 +5,14 @@
  *
  *   IdentityFactsPort.verifiedContacts      → @/lib/demo-auth (signed-in account)
  *   ProfileProjectionPort / ReadinessPort   → Find a Job professional profile store (read-only)
- *   assertMembership / assertGrant          → account.orgs (My Organization data, read-only)
+ *   assertMembership / assertGrant          → My Organization memberships (registered, joined, approved), read-only
  *   CompanyDomainPort.resolve               → mock company-domain registry below (D-15 stand-in)
  */
 
 import { getAccountByKey } from "@/lib/demo-auth";
 import { getProfileSnapshot } from "@/features/find-a-job";
+import { companies, readRecords, workspaceIdentity } from "@/features/organization/model";
+import { orgContextId } from "./htStore";
 import type { DemoAccount } from "@/types/auth";
 import type { HireTalentState, ProfessionalDraft, ReadinessItem } from "../types";
 
@@ -150,6 +152,8 @@ export const READINESS_LABELS: Record<ReadinessItem, string> = {
 export interface Membership {
   index: number;
   contextId: string;
+  /** My Organization workspace id (the same for every member of the organization). */
+  workspaceId: string;
   organizationName: string;
   role: string;
   city: string;
@@ -161,22 +165,37 @@ export interface Membership {
 const RECRUIT_ROLE = /founder|owner|admin|hr|recruit|director|manager|talent/i;
 const ADMIN_ROLE = /founder|owner|admin/i;
 
-/** assertMembership / assertGrant stand-in: live read of the account's organizations. */
+/**
+ * assertMembership / assertGrant stand-in: live read of My Organization — organizations the
+ * account registered (authorized once verified), joined by invitation, or was approved into.
+ */
 export function memberships(accountKey: string): Membership[] {
   const account = readAccount(accountKey);
-  return (account?.orgs ?? [])
-    .map((org, index) => ({ org, index }))
-    .filter(({ org }) => Boolean(org.company))
-    .map(({ org, index }) => ({
-      index,
-      contextId: `org-${index}-${normalizeCompany(org.company).replace(/\s+/g, "-") || "org"}`,
-      organizationName: org.company,
-      role: org.role || "Member",
-      city: org.city || "",
-      authorized: Boolean(org.authorized),
-      canRecruit: Boolean(org.authorized) && RECRUIT_ROLE.test(org.role || ""),
-      isAdmin: Boolean(org.authorized) && ADMIN_ROLE.test(org.role || ""),
-    }));
+  if (!account || typeof window === "undefined") return [];
+  let list: ReturnType<typeof companies> = [];
+  try {
+    list = companies({ ...account, authkey: account.authkey ?? accountKey }, readRecords(accountKey));
+  } catch {
+    return [];
+  }
+  return list
+    .filter((org) => Boolean(org.name))
+    .map((org, index) => {
+      const workspaceId = workspaceIdentity(org.id, accountKey);
+      const role = org.role || "Member";
+      const authorized = !org.pending;
+      return {
+        index,
+        contextId: orgContextId(workspaceId),
+        workspaceId,
+        organizationName: org.name,
+        role,
+        city: org.city || "",
+        authorized,
+        canRecruit: authorized && RECRUIT_ROLE.test(role),
+        isAdmin: authorized && ADMIN_ROLE.test(role),
+      };
+    });
 }
 
 // ───────────── company domains (CompanyDomainPort / D-15 mock) ─────────────
