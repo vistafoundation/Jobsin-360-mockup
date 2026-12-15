@@ -8,7 +8,9 @@
 
 import type { EmploymentType, Vacancy, WorkMode } from "@/features/find-a-job/jobs/types";
 import type { ContextData, HirerVacancy } from "../types";
-import { HIRE_TALENT_STORAGE_PREFIX, subscribeHireTalent } from "./htStore";
+import { isOrganizationDeleted } from "@/features/organization/model";
+import { watchWorkspace } from "@/features/organization/workspace-data";
+import { HIRE_TALENT_STORAGE_PREFIX, isSharedContext, ORG_CONTEXT_PREFIX, subscribeHireTalent } from "./htStore";
 
 const JOB_ID_PREFIX = "ht:";
 const CTX_MARK = ":ctx:";
@@ -81,6 +83,7 @@ function readBoard(): Vacancy[] {
       const key = window.localStorage.key(i);
       if (!key?.startsWith(HIRE_TALENT_STORAGE_PREFIX) || !key.includes(CTX_MARK)) continue;
       const [accountKey, contextId] = key.slice(HIRE_TALENT_STORAGE_PREFIX.length).split(CTX_MARK);
+      if (contextId && isSharedContext(contextId) && isOrganizationDeleted(contextId.slice(ORG_CONTEXT_PREFIX.length))) continue;
       const data = JSON.parse(window.localStorage.getItem(key) ?? "null") as ContextData | null;
       for (const v of Object.values(data?.vacancies ?? {})) {
         if (v.status === "PUBLISHED") jobs.push(toFindJobVacancy(accountKey, contextId, v));
@@ -101,8 +104,13 @@ export function subscribePublishedJobs(listener: () => void): () => void {
     subscribeHireTalent(() => {
       board = null;
     });
+    watchWorkspace(() => {
+      board = null;
+    });
   }
-  return subscribeHireTalent(listener);
+  const stopHiring = subscribeHireTalent(listener);
+  const stopWorkspace = watchWorkspace(listener);
+  return () => { stopHiring(); stopWorkspace(); };
 }
 
 /** Published Hire Talent vacancies in Find a Job's shape. Stable reference until data changes. */

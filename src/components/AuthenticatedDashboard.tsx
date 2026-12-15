@@ -6,19 +6,20 @@ import { PortfolioView } from "@/components/PortfolioView";
 import { ProfileUpdateView } from "@/components/ProfileUpdateView";
 import { SettingsView } from "@/components/SettingsView";
 import { FindAJobPage } from "@/features/find-a-job";
-import { HireTalentPage, openHireTalentTab, openRecruitmentCredits, usePersonalRecruitmentCredits } from "@/features/hire-talent";
+import { HireTalentPage, openHireTalentTab, openRecruitmentCredits, useRecruitmentCreditSummary } from "@/features/hire-talent";
 import { getProfileSnapshot, subscribeProfile } from "@/features/find-a-job";
 import { updateCareer } from "@/features/find-a-job/jobs/services/careerStore";
 import type { FindJobTab } from "@/features/find-a-job/jobs/types";
 import type { HubTab } from "@/features/hire-talent/types";
 import { InboxView } from "@/features/inbox";
 import { NotificationsView, noticeScope, useRecruitmentNoticeSync, type NoticeContext } from "@/features/notifications";
-import { loadMyProfile, saveMyProfile, withFindJobEdits, type StoredProfile } from "@/features/profile-sync";
+import { loadMyProfile, saveMyProfile, savedProfilePrefill, withFindJobEdits, type StoredProfile } from "@/features/profile-sync";
+import { OrganizationExitDialog } from "@/features/organization/OrganizationExitDialog";
 import Organization from "@/features/organization/Organization";
-import { companies, readRecords, workspaceIdentity } from "@/features/organization/model";
+import { companies, exitOrganization, organizationExitAction, readRecords, workspaceIdentity } from "@/features/organization/model";
 import { noticesChanged, readNotices, type Notice } from "@/features/organization/notifications";
 import orgStyles from "@/features/organization/organization.module.css";
-import { watchWorkspace, workspaceTools } from "@/features/organization/workspace-data";
+import { notifyWorkspace, watchWorkspace, workspaceTools } from "@/features/organization/workspace-data";
 import { getActiveSessionAccount } from "@/lib/demo-auth";
 import { SAMPLE_PROFILE_DATA } from "@/lib/sample-profile";
 import type { DemoAccount } from "@/types/auth";
@@ -93,6 +94,7 @@ export function AuthenticatedDashboard({
   }
   useRecruitmentNoticeSync(accountKey);
 
+  const [exitTarget, setExitTarget] = useState<{ id: string; name: string; action: "leave" | "delete" } | null>(null);
   const [panel, setPanel] = useState(initialPanel ?? "");
   const [tab, setTab] = useState(initialTab ?? "Overview");
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -122,6 +124,7 @@ export function AuthenticatedDashboard({
     return () => { unsubscribe(); window.removeEventListener(noticesChanged, refreshNotices); };
   }, [account]);
   const current = list.find(org => org.id === initialOrganization || workspaceIdentity(org.id, account.authkey ?? "") === initialOrganization);
+  const exitAction = current ? organizationExitAction(current) : null;
   const pendingNotices = notices.filter(notice => !notice.read).length;
   // Inside an organization workspace only that organization's notices count (M18: counts per context).
   const workspaceScope = initialOrganization ? "org:" + workspaceIdentity(current?.id ?? initialOrganization, accountKey) : "";
@@ -150,7 +153,7 @@ export function AuthenticatedDashboard({
   </section></div></div> : <NotificationsView accountKey={accountKey} notices={notices} contexts={noticeContexts} onOpen={n => openNotice(n.url)} />;
   const navItem = "block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-white/90 transition hover:bg-white/10 focus-visible:outline aria-[current=page]:bg-white/15 aria-[current=page]:font-semibold";
   function returnToDashboard() { setPanel(""); setSection("my-profile"); }
-  const credits = usePersonalRecruitmentCredits(accountKey);
+  const credits = useRecruitmentCreditSummary(accountKey, section === "hire-talent" && !panel && !initialOrganization);
 
   function openProfileUpdate(step: 1 | 2 | 3 = 1) {
     setProfileStep(step);
@@ -174,6 +177,10 @@ export function AuthenticatedDashboard({
           <b>{current?.name ?? "Organization workspace"}</b><p className="text-sm text-white/75">{current?.role}</p>
           <Link className={navItem} href="/?space=individual" onClick={close}>← Switch to individual</Link>
           <button type="button" className={navItem} onClick={onSignOut}>Log out</button>
+          {current && exitAction && <button type="button" className={navItem + " !text-red-200"}
+            onClick={() => setExitTarget({ id: current.id, name: current.name, action: exitAction })}>
+            {exitAction === "delete" ? "Delete organization" : "Leave organization"}
+          </button>}
         </div>
         {current && workspaceTools(current).map(tool =>
           <button className={navItem} key={tool} aria-current={tab === tool ? "page" : undefined} onClick={() => { setTab(tool); close(); }}>
@@ -184,7 +191,8 @@ export function AuthenticatedDashboard({
       activeSection={section}
       profile={profile}
       searchQuery={searchQuery}
-      credits={credits}
+      credits={credits.balance}
+      creditLabel={credits.label}
       profileVisibility={profileVisibility}
       portfolioAddon={portfolioAddon}
       onProfileVisibilityChange={setProfileVisibility}
@@ -198,12 +206,21 @@ export function AuthenticatedDashboard({
         setSection(next);
       }}
       onManageCredits={() => {
-        openRecruitmentCredits(accountKey);
+        openRecruitmentCredits(accountKey, credits.official);
+        setPanel("");
         setSection("hire-talent");
       }}
       onSignOut={onSignOut}
     >
-      {((initialOrganization && tab === "Notifications") || (!initialOrganization && !panel && section === "notifications")) ? noticesView : initialOrganization || panel ? <Organization key={initialOrganization ?? panel} id={initialOrganization} panel={panel} tab={tab}
+      {exitTarget && <OrganizationExitDialog name={exitTarget.name} action={exitTarget.action}
+        onCancel={() => setExitTarget(null)}
+        onConfirm={() => {
+          exitOrganization(exitTarget.id, exitTarget.action);
+          notifyWorkspace();
+          setExitTarget(null);
+          router.replace("/?space=individual");
+        }} />}
+      {((current && tab === "Notifications") || (!initialOrganization && !panel && section === "notifications")) ? noticesView : initialOrganization || panel ? <Organization key={initialOrganization ?? panel} id={initialOrganization} panel={panel} tab={tab}
         onBack={returnToDashboard} onSelect={setTab} onChanged={() => setRevision(value => value + 1)} /> :
       section === "my-inbox" ? <InboxView accountKey={accountKey} /> : <>
       {section === "my-profile" && (
@@ -250,6 +267,7 @@ export function AuthenticatedDashboard({
                 ? account.authkey.slice("mobile:".length)
                 : undefined,
             location: account.location || account.city,
+            savedProfile: savedProfilePrefill(storedProfile),
           }}
         />
       )}
@@ -264,7 +282,7 @@ export function AuthenticatedDashboard({
       {section === "settings" && (
         <SettingsView
           profile={profile}
-          credits={credits}
+          credits={credits.personal}
           profileVisibility={profileVisibility}
           onProfileVisibilityChange={setProfileVisibility}
           onSelectSection={setSection}

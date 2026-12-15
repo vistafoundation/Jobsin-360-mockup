@@ -15,6 +15,11 @@ export type Records = {
 };
 const recordPrefix = "jobsin:organization:v1:";
 const catalogKey = "jobsin:verified-companies:v1";
+const deletedPrefix = "jobsin:deleted-organization:v1:";
+
+export function isOrganizationDeleted(workspaceId: string) {
+  return localStorage.getItem(deletedPrefix + workspaceId) !== null;
+}
 type Listing = { id: string; name: string; city: string; role: string; owner?: string; sample?: true };
 export function workspaceIdentity(id: string, owner: string) {
   if (!id.startsWith("registered-")) return id;
@@ -29,10 +34,11 @@ const sampleCompanies: Listing[] = [
 ];
 export function organizationDirectory(): Listing[] {
   const registered: Listing[] = JSON.parse(localStorage.getItem(catalogKey) ?? "[]");
-  return [...registered, ...sampleCompanies];
+  return [...registered.filter(org => !isOrganizationDeleted(org.id)), ...sampleCompanies];
 }
 export function registerDemoListing(org: Company, owner: string) {
   const id = workspaceIdentity(org.id, owner);
+  if (isOrganizationDeleted(id)) return false;
   const custom = organizationDirectory().filter(entry => entry.owner && entry.id !== id);
   if (organizationDirectory().some(entry => entry.id === id && entry.name === org.name && entry.city === org.city)) return false;
   localStorage.setItem(catalogKey, JSON.stringify([...custom, { id, name: org.name, city: org.city, role: "Employee", owner }]));
@@ -57,7 +63,10 @@ export function companies(account: DemoAccount, records: Records): Company[] {
     const role = decision?.status === "approved" ? decision.role : accepted?.role;
     return role ? [{ ...org, pending: false, role }] : [];
   });
-  return [...registered, ...joined];
+  return [
+    ...registered.filter(org => !isOrganizationDeleted(workspaceIdentity(org.id, account.authkey ?? ""))),
+    ...joined,
+  ];
 }
 export function readRecords(key: string): Records {
   const raw = localStorage.getItem("jobsin:organization:v1:" + key);
@@ -143,4 +152,35 @@ export function previewSampleApproval(id: string) {
   if (!records.requests.includes(id) || records.approvals?.[id]) return;
   writeRecords(key, { ...records, approvals: { ...records.approvals, [id]: { status: "approved", role: company.role } } });
   sendNotice(key, company.name, "Sample join request approved · " + company.role, workspaceUrl(id));
+}
+
+export function organizationExitAction(org: Company): "leave" | "delete" | null {
+  if (org.id.startsWith("registered-")) return org.role === "Founder / Owner" ? "delete" : null;
+  return org.pending ? null : "leave";
+}
+
+export function exitOrganization(id: string, action: "leave" | "delete") {
+  const account = getActiveSessionAccount();
+  const key = account?.authkey;
+  if (!account || !key) throw Error("Please sign in again.");
+  const records = readRecords(key);
+  const org = companies(account, records).find(item => item.id === id);
+  if (!org || organizationExitAction(org) !== action) throw Error("This action is no longer available.");
+  if (action === "delete") {
+    // Keep registration slots stable so existing workspace IDs and history still refer to the same companies.
+    const workspaceId = workspaceIdentity(org.id, key);
+    localStorage.setItem(deletedPrefix + workspaceId, new Date().toISOString());
+    return;
+  }
+
+  const decisions = { ...records.decisions };
+  const approvals = { ...records.approvals };
+  const offeredRoles = { ...records.offeredRoles };
+  delete approvals[id];
+  delete offeredRoles[id];
+  if (sampleCompanies.some(company => company.id === id)) decisions[id] = "declined";
+  else delete decisions[id];
+  writeRecords(key, {
+    ...records, decisions, approvals, offeredRoles, requests: records.requests.filter(request => request !== id),
+  });
 }

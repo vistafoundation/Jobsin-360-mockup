@@ -23,6 +23,7 @@ export interface FindAJobPageProps {
  */
 export function FindAJobPage({ accountKey, prefill = {} }: FindAJobPageProps) {
   const api = useProfessionalProfile(accountKey, prefill);
+  const [applicationStep, setApplicationStep] = useState<WizardStep | null>(null);
   const [view, setView] = useState<"hub" | "wizard">("hub");
   const [resumeVacancyId, setResumeVacancyId] = useState<string | null>(null);
 
@@ -34,8 +35,9 @@ export function FindAJobPage({ accountKey, prefill = {} }: FindAJobPageProps) {
     );
   }
 
-  function openWizard(step: WizardStep) {
+  function openWizard(step: WizardStep, fromApplication = false) {
     api.reopen(step);
+    setApplicationStep(fromApplication ? step : null);
     setResumeVacancyId(null);
     setView("wizard");
     window.scrollTo({ top: 0 });
@@ -43,6 +45,7 @@ export function FindAJobPage({ accountKey, prefill = {} }: FindAJobPageProps) {
 
   function backToHub() {
     setResumeVacancyId(consumeReturnRef(accountKey)?.vacancyId ?? null);
+    setApplicationStep(null);
     setView("hub");
     window.scrollTo({ top: 0 });
   }
@@ -63,8 +66,13 @@ export function FindAJobPage({ accountKey, prefill = {} }: FindAJobPageProps) {
             </span>
           </div>
         </div>
+        {applicationStep !== null && <div className="mx-auto mt-4 max-w-[1340px] px-4 sm:px-6">
+          <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+            {applicationStep === 1 ? "Complete your professional details before applying." : "Confirm your Text Resume before applying."}
+          </p>
+        </div>}
         {/* `key` resets transient UI state (errors, mode) when the user changes. */}
-        <ProfessionalProfileWizard key={accountKey} api={api} onFinish={backToHub} />
+        <ProfessionalProfileWizard key={accountKey} api={api} onFinish={backToHub} highlightRequired={applicationStep === 1} />
       </div>
     );
   }

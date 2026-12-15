@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cityLabel, professionLabel } from "@/features/find-a-job/jobs/data/taxonomy";
 import { TALENT_BY_ID } from "../data/mockCandidates";
 import { dualVerificationNotice } from "../services/contextService";
-import { quoteFixed, TEST_TARIFF } from "../services/creditService";
+import { creditLabel, quoteFixed, TEST_TARIFF } from "../services/creditService";
 import { errorCode, errorMessage } from "../services/errors";
 import { payerAccount } from "../services/htStore";
 import {
@@ -36,6 +36,8 @@ import {
   SimulatedTag,
   Spinner,
 } from "./ui";
+
+import { CandidatePresentation } from "./CandidatePresentation";
 
 type Pending = { kind: "contact" | "interest"; quote: CreditQuote } | null;
 
@@ -240,10 +242,10 @@ export function CandidateDialog({
       footer={
         <div className="flex items-center justify-between gap-2">
           <button type="button" className={btnSmall} disabled={!prevId} onClick={() => prevId && onNavigate(prevId)}>
-            ← Previous{via === "paid" ? ` · ${TEST_TARIFF.profileReopen} credit` : ""}
+            ← Previous{via === "paid" ? ` · ${creditLabel(TEST_TARIFF.profileReopen)}` : ""}
           </button>
           <button type="button" className={btnSmall} disabled={!nextId} onClick={() => nextId && onNavigate(nextId)}>
-            Next profile{via === "paid" ? ` · ${TEST_TARIFF.profileReopen} credit` : ""} →
+            Next profile{via === "paid" ? ` · ${creditLabel(TEST_TARIFF.profileReopen)}` : ""} →
           </button>
         </div>
       }
@@ -271,7 +273,7 @@ export function CandidateDialog({
             ? "This candidate applied to your job, so their full profile is open at no cost. Contact details stay protected."
             : via === "watched"
             ? "Included with the video you watched — no extra charge. Contact details stay protected."
-            : `Full profile opened · ${TEST_TARIFF.profileReopen} credit per open. Contact details stay protected and follow the candidate’s privacy choices.`}
+            : `Full profile opened · ${creditLabel(TEST_TARIFF.profileReopen)} per open. Contact details stay protected and follow the candidate’s privacy choices.`}
         </InfoNote>
 
         {error && (
@@ -343,6 +345,8 @@ export function CandidateDialog({
               <p className="text-[11px] text-[#8ca09d]">Contact details are shared only through Direct contact.</p>
             </div>
         </section>
+
+        <CandidatePresentation candidate={c} />
 
         {/* Direct contact */}
         <section className="rounded-2xl border border-[#dce6e3] p-4">

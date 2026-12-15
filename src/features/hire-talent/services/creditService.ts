@@ -23,13 +23,19 @@ export const TEST_TARIFF = {
   videoResumeView: 2,
   /** Every later play of a video resume this payer already watched. */
   videoResumeRewatch: 1,
-  /** Opening a watched/saved candidate's profile again from Recently viewed or Saved talent. */
+  /** Opening a watched/saved candidate's profile again from Recently viewed or Saved talent.
+   *  Same price as a video rewatch, so every "again" action costs 1 credit. */
   profileReopen: 1,
   applicationInterest: 5,
   invitationSend: 5,
   directContact: 20,
   testGrantUnits: 30,
 } as const;
+
+/** "1 credit" / "2 credits" — keeps labels right whatever the tariff value is. */
+export function creditLabel(units: number): string {
+  return `${units} credit${units === 1 ? "" : "s"}`;
+}
 
 export const ACTION_LABELS: Record<CreditAction, string> = {
   PROFILE_REVIEW: "Full profile review (retired)",

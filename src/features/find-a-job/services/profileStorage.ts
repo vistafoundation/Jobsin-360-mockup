@@ -171,14 +171,28 @@ export function createProfileRecord(
       email: prefill.email ?? "",
       phone: prefill.phone ?? "",
       location: prefill.location ?? "",
+      ...prefill.savedProfile?.details,
     },
-    preferences: { ...EMPTY_PREFERENCES },
+    preferences: { ...EMPTY_PREFERENCES, ...prefill.savedProfile?.preferences },
     preferencesSkipped: false,
     resume: null,
     createdAt: now,
     updatedAt: now,
     lastDraftSavedAt: null,
     completedAt: null,
+  };
+}
+
+export function readProfileWithPrefill(
+  record: ProfessionalProfileRecord | null,
+  prefill: ProfilePrefill
+): ProfessionalProfileRecord | null {
+  const saved = prefill.savedProfile;
+  if (!record || !saved || record.updatedAt > saved.savedAt) return record;
+  return {
+    ...record,
+    details: { ...record.details, ...saved.details },
+    preferences: { ...record.preferences, ...saved.preferences },
   };
 }
 
@@ -192,7 +206,7 @@ export function updateProfile(
   prefill: ProfilePrefill,
   updater: (current: ProfessionalProfileRecord) => ProfessionalProfileRecord
 ): boolean {
-  const current = getProfileSnapshot(accountKey) ?? createProfileRecord(accountKey, prefill);
+  const current = readProfileWithPrefill(getProfileSnapshot(accountKey), prefill) ?? createProfileRecord(accountKey, prefill);
   const next: ProfessionalProfileRecord = {
     ...updater(current),
     updatedAt: new Date().toISOString(),

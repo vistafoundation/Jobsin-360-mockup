@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { WorkspaceData } from "./workspace-data";
+import { courseStatus, type WorkspaceData } from "./workspace-data";
 import s from "./organization.module.css";
 
 type Member = { id: string; name: string };
@@ -17,7 +17,8 @@ export function Reports({ data, members, company }: { data: WorkspaceData; membe
     ["Interviews", applicants.filter(item => item.stage === "Interview").length],
     ["Hires", applicants.filter(item => item.stage === "Hired").length],
     ["Tasks completed", tasks.filter(item => item.done).length], ["Tasks assigned", tasks.length],
-    ["Courses completed", courses.filter(item => item.complete).length], ["Courses assigned", courses.length],
+    ["Courses completed", courses.filter(item => item.complete).length],
+    ["Courses in progress", courses.filter(item => courseStatus(item) === "In progress").length], ["Courses assigned", courses.length],
     ...(!member ? [["Credits purchased", creditTotal("Purchased")]] : []),
     ["Credits allocated", creditTotal("Allocated")], ["Credits used", creditTotal("Used")],
   ] as const;

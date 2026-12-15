@@ -9,7 +9,7 @@ export interface Hub {
   scope: AuthorizedScope;
   data: ContextData;
   notify: (message: string) => void;
-  /** Paid open of a candidate's full profile (1 credit). `sequence` drives Previous / Next in the profile. */
+  /** Paid open of a candidate's full profile. `sequence` drives Previous / Next in the profile. */
   openCandidate: (candidateId: string, sequence?: string[]) => void;
   /** Free open for a candidate who applied to one of this context's jobs. */
   openApplicantProfile: (candidateId: string) => void;

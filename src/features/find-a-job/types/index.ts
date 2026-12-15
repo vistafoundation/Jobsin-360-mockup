@@ -91,4 +91,9 @@ export interface ProfilePrefill {
   email?: string;
   phone?: string;
   location?: string;
+  savedProfile?: {
+    savedAt: string;
+    details: Partial<ProfessionalDetails>;
+    preferences: Partial<JobPreferences>;
+  };
 }
