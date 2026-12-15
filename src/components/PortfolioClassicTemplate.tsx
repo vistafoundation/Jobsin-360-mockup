@@ -16,7 +16,6 @@ const NAV_ITEMS = [
   { id: "is-home", label: "Home" },
   { id: "is-about", label: "About" },
   { id: "is-projects", label: "Projects" },
-  { id: "is-videos", label: "Videos" },
   { id: "is-achievements", label: "Achievements" },
   { id: "is-contact", label: "Contact" },
 ];
@@ -579,6 +578,14 @@ export function PortfolioClassicTemplate({
                 profile.summary.trim() ||
                 "Share your background, engineering philosophy, and career story in Your Profile."}
             </p>
+            <div className="mx-auto mt-8 max-w-2xl text-left">
+              {renderVideoSlot(
+                profile.primaryVideo,
+                "Primary Video Resume · About Me",
+                "Max duration: 3 minutes",
+                "primary"
+              )}
+            </div>
           </div>
 
           <div className="grid items-start gap-10 lg:grid-cols-2 lg:gap-12">
@@ -640,6 +647,15 @@ export function PortfolioClassicTemplate({
                   </button>
                 </div>
               )}
+
+              <div className="mb-8">
+                {renderVideoSlot(
+                  profile.secondaryVideos[0],
+                  "Education & Experience Video",
+                  "Max duration: 5 minutes",
+                  "secondary1"
+                )}
+              </div>
 
               {/* Companies Pill Strip */}
               {profile.companies.length > 0 && (
@@ -736,6 +752,15 @@ export function PortfolioClassicTemplate({
                   </button>
                 </div>
               )}
+
+              <div className="mb-8">
+                {renderVideoSlot(
+                  profile.secondaryVideos[1],
+                  "Expertise & Skill Stack Video",
+                  "Max duration: 5 minutes",
+                  "secondary2"
+                )}
+              </div>
 
               {/* Profile Highlights Grid */}
               <h4
@@ -936,59 +961,7 @@ export function PortfolioClassicTemplate({
         </div>
       </section>
 
-      {/* 5. MY VIDEOS SECTION (All 3 Slots Playable: 1 Primary <=3m + 2 Secondary <=5m) */}
-      <section
-        id="is-videos"
-        className={`scroll-mt-16 py-16 sm:py-20 ${
-          isDark ? "bg-[#111827]" : "bg-white"
-        }`}
-      >
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="mb-12 text-center sm:mb-14">
-            <h2
-              className={`mb-4 text-3xl font-bold lg:text-5xl ${headingColor}`}
-            >
-              My Videos
-            </h2>
-            <p
-              className={`mx-auto max-w-3xl text-lg sm:text-xl ${bodyText}`}
-            >
-              1 Primary video resume (max 3 min) &amp; 2 Secondary showcase
-              videos (max 5 min each).
-            </p>
-          </div>
-
-          <div className="space-y-6">
-            {/* Primary Slot */}
-            <div>
-              {renderVideoSlot(
-                profile.primaryVideo,
-                "Primary Video Resume",
-                "Max duration: 3 minutes",
-                "primary"
-              )}
-            </div>
-
-            {/* Two Secondary Slots */}
-            <div className="grid gap-6 md:grid-cols-2">
-              {renderVideoSlot(
-                profile.secondaryVideos[0],
-                "Secondary Video 1",
-                "Max duration: 5 minutes",
-                "secondary1"
-              )}
-              {renderVideoSlot(
-                profile.secondaryVideos[1],
-                "Secondary Video 2",
-                "Max duration: 5 minutes",
-                "secondary2"
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. ACHIEVEMENTS & TESTIMONIALS SECTION */}
+      {/* 5. ACHIEVEMENTS & TESTIMONIALS SECTION */}
       <section
         id="is-achievements"
         className={`scroll-mt-16 py-16 sm:py-20 ${

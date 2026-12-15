@@ -153,7 +153,7 @@ export function DashboardShell({
               className={navBtnClass("my-profile")}
             >
               <span className="flex items-center gap-2.5">
-                <span aria-hidden="true">👤</span>
+                <span aria-hidden="true"></span>
                 <span>My Profile</span>
               </span>
             </button>
@@ -171,7 +171,7 @@ export function DashboardShell({
                 className={navBtnClass("my-courses")}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true">🎓</span>
+                  <span aria-hidden="true"></span>
                   <span>My Courses</span>
                 </span>
               </button>
@@ -181,7 +181,7 @@ export function DashboardShell({
                 className={navBtnClass("find-a-job")}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true">🔍</span>
+                  <span aria-hidden="true"></span>
                   <span>Find a Job</span>
                 </span>
               </button>
@@ -191,7 +191,7 @@ export function DashboardShell({
                 className={navBtnClass("hire-talent")}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true">👥</span>
+                  <span aria-hidden="true"></span>
                   <span>Hire Talent</span>
                 </span>
               </button>
@@ -201,7 +201,7 @@ export function DashboardShell({
                 className={navBtnClass("my-inbox")}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true">✉</span>
+                  <span aria-hidden="true"></span>
                   <span>My Inbox</span>
                 </span>
               </button>
@@ -219,7 +219,7 @@ export function DashboardShell({
               className={navBtnClass("my-organization")}
             >
               <span className="flex items-center gap-2.5">
-                <span aria-hidden="true">🏢</span>
+                <span aria-hidden="true"></span>
                 <span>My Organization</span>
               </span>
             </button>
@@ -237,7 +237,7 @@ export function DashboardShell({
                 className={navBtnClass("notifications")}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true">🔔</span>
+                  <span aria-hidden="true"></span>
                   <span>Notifications</span>
                 </span>
               </button>
@@ -247,7 +247,7 @@ export function DashboardShell({
                 className={navBtnClass("my-activity")}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true">🕒</span>
+                  <span aria-hidden="true"></span>
                   <span>My Activity</span>
                 </span>
               </button>
@@ -263,7 +263,7 @@ export function DashboardShell({
             className={navBtnClass("help-support")}
           >
             <span className="flex items-center gap-2.5">
-              <span aria-hidden="true">❓</span>
+              <span aria-hidden="true"></span>
               <span>Help &amp; Support</span>
             </span>
           </button>
@@ -309,7 +309,9 @@ export function DashboardShell({
           {/* Row 2 on Mobile / Right Side on Desktop: Visibility + Credits + Buy Credits + Notifications + Avatar */}
           <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:shrink-0 md:justify-end md:gap-2.5">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-              {onProfileVisibilityChange && (
+              {onProfileVisibilityChange &&
+                (activeSection === "my-profile" ||
+                  activeSection === "update-profile") && (
                 <div
                   role="group"
                   aria-label="Profile visibility"
@@ -398,7 +400,7 @@ export function DashboardShell({
                     onClick={() => handleNavClick("my-profile")}
                     className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#183638] hover:bg-[#eef5f2]"
                   >
-                    <span>👤</span>
+                    <span></span>
                     <span>View My Portfolio</span>
                   </button>
                   <button
@@ -406,7 +408,7 @@ export function DashboardShell({
                     onClick={() => handleNavClick("update-profile")}
                     className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#183638] hover:bg-[#eef5f2]"
                   >
-                    <span>✏️</span>
+                    <span></span>
                     <span>Update Your Profile</span>
                   </button>
 
@@ -419,7 +421,7 @@ export function DashboardShell({
                       className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#183638] hover:bg-[#eef5f2]"
                     >
                       <span className="flex items-center gap-2">
-                        <span>🎨</span>
+                        <span></span>
                         <span>Domains</span>
                       </span>
                       <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#176b5b]">
@@ -482,7 +484,7 @@ export function DashboardShell({
                     onClick={() => handleNavClick("settings")}
                     className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-[#183638] hover:bg-[#eef5f2]"
                   >
-                    <span>⚙️</span>
+                    <span></span>
                     <span>Settings</span>
                   </button>
                   <hr className="my-1.5 border-[#e5eeeb]" />

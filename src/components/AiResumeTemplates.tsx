@@ -646,3 +646,299 @@ export function AiResumePreview({
       return <CreativeResume profile={profile} data={data} />;
   }
 }
+
+function MiniMetaGrid({
+  profile,
+  headingClass,
+}: {
+  profile: ProfileData;
+  headingClass: string;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 border-t border-[#e5eeeb] pt-2.5 text-[11px]">
+      <div>
+        <div className={`font-bold ${headingClass}`}>Experience</div>
+        <div className="truncate text-[#657d7b]">
+          {profile.totalExperience || "Not set"}
+        </div>
+      </div>
+      <div>
+        <div className={`font-bold ${headingClass}`}>Education</div>
+        <div className="truncate text-[#657d7b]">
+          {profile.qualification || "Not set"}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Compact live resume preview for the right sidebar card across all 5 templates. */
+export function AiMiniResumePreview({
+  profile,
+  template,
+}: {
+  profile: ProfileData;
+  template: ResumeTemplate;
+}) {
+  const data = deriveResumeData(profile);
+  const skills = profile.skills.slice(0, 5);
+  const locationText = profile.location || "Location";
+  const emailText = profile.email || "you@example.com";
+
+  if (template === "classic") {
+    return (
+      <div className="mt-4 rounded-2xl border border-[#dce6e3] bg-white p-4 font-serif shadow-xs">
+        <div className="border-b-2 border-[#183638] pb-2.5 text-center">
+          <div className="truncate text-base font-bold text-[#183638]">
+            {data.name}
+          </div>
+          <div className="truncate text-xs font-medium text-[#3b5250]">
+            {data.role}
+          </div>
+          <div className="mt-1 truncate font-sans text-[10px] text-[#5c726f]">
+            {locationText} · {emailText}
+          </div>
+        </div>
+
+        <div className="mt-3 space-y-2.5 font-sans">
+          <div>
+            <div className="border-b border-[#d5e0dd] pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#183638]">
+              Professional Summary
+            </div>
+            <p className="mt-1 line-clamp-2 text-[11px] text-[#2e4644]">
+              {data.summaryText}
+            </p>
+          </div>
+          <div>
+            <div className="border-b border-[#d5e0dd] pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[#183638]">
+              Skills
+            </div>
+            <p className="mt-1 text-[11px] text-[#2e4644]">
+              {skills.length > 0 ? skills.join(" • ") : "No skills listed"}
+            </p>
+          </div>
+          <MiniMetaGrid profile={profile} headingClass="text-[#183638]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (template === "executive") {
+    return (
+      <div className="mt-4 overflow-hidden rounded-2xl border border-[#cfd8e3] bg-white shadow-xs">
+        <div className="bg-[#1e3a5f] p-3.5 text-white">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">{data.name}</div>
+              <div className="truncate text-[11px] font-medium text-[#bae6fd]">
+                {data.role}
+              </div>
+            </div>
+            {data.experienceLabel && (
+              <span className="shrink-0 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[9px] font-semibold">
+                {profile.totalExperience || data.experienceLabel}
+              </span>
+            )}
+          </div>
+          <div className="mt-1.5 truncate text-[10px] text-[#dbeafe]">
+            {locationText} · {emailText}
+          </div>
+        </div>
+
+        <div className="space-y-3 p-3.5">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#1e3a5f]">
+              Executive Summary
+            </div>
+            <p className="mt-1 line-clamp-2 text-[11px] text-[#2e4644]">
+              {data.summaryText}
+            </p>
+          </div>
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#1e3a5f]">
+              Strategic Skills
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {skills.length > 0 ? (
+                skills.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded bg-[#eef3f9] px-1.5 py-0.5 text-[10px] font-semibold text-[#1e3a5f]"
+                  >
+                    {s}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[11px] text-[#8ca09d]">
+                  No skills listed
+                </span>
+              )}
+            </div>
+          </div>
+          <MiniMetaGrid profile={profile} headingClass="text-[#1e3a5f]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (template === "minimal") {
+    return (
+      <div className="mt-4 rounded-2xl border border-[#e2e8f0] bg-white p-4">
+        <div className="border-b border-[#f1f5f9] pb-2.5">
+          <div className="truncate text-base font-semibold tracking-tight text-[#0f172a]">
+            {data.name}
+          </div>
+          <div className="truncate text-xs text-[#475569]">{data.role}</div>
+          <div className="mt-1 truncate text-[10px] text-[#64748b]">
+            {locationText} · {emailText}
+          </div>
+        </div>
+
+        <div className="mt-3 space-y-2.5">
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-[#64748b]">
+              About
+            </div>
+            <p className="mt-1 line-clamp-2 text-[11px] text-[#334155]">
+              {data.summaryText}
+            </p>
+          </div>
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest text-[#64748b]">
+              Skills
+            </div>
+            <p className="mt-1 text-[11px] text-[#334155]">
+              {skills.length > 0 ? skills.join(", ") : "No skills listed"}
+            </p>
+          </div>
+          <MiniMetaGrid profile={profile} headingClass="text-[#0f172a]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (template === "creative") {
+    return (
+      <div className="mt-4 overflow-hidden rounded-2xl border border-[#ddd6fe] bg-white shadow-xs">
+        <div className="bg-gradient-to-r from-[#5b4df0] via-[#4f46e5] to-[#176b5b] p-3.5 text-white">
+          <div className="flex items-center gap-2.5">
+            {profile.photoDataUrl ? (
+              <img
+                src={profile.photoDataUrl}
+                alt={data.name}
+                className="h-12 w-12 shrink-0 rounded-xl border border-white/60 object-cover"
+              />
+            ) : (
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/60 bg-white/15 text-sm font-extrabold">
+                {data.initials}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="truncate text-sm font-extrabold">{data.name}</div>
+              <div className="truncate text-[11px] font-medium text-[#e0e7ff]">
+                {data.role}
+              </div>
+              <div className="mt-0.5 truncate text-[10px] text-white/80">
+                {locationText} · {emailText}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3 p-3.5">
+          <div className="rounded-xl bg-[#f7f5ff] p-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#5b4df0]">
+              Creative Story
+            </div>
+            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#2e2b59]">
+              {data.summaryText}
+            </p>
+          </div>
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#5b4df0]">
+              Toolbox &amp; Skills
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {skills.length > 0 ? (
+                skills.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded-full bg-[#f1eeff] px-2 py-0.5 text-[10px] font-semibold text-[#5b4df0]"
+                  >
+                    {s}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[11px] text-[#8ca09d]">
+                  No skills listed
+                </span>
+              )}
+            </div>
+          </div>
+          <MiniMetaGrid profile={profile} headingClass="text-[#5b4df0]" />
+        </div>
+      </div>
+    );
+  }
+
+  // Modern template (default contemporary card with mint header & teal chips)
+  return (
+    <div className="mt-4 overflow-hidden rounded-2xl border border-[#cfe0dc] bg-white shadow-xs">
+      <div className="flex items-center gap-3 border-b border-[#dce6e3] bg-[#f2f9f7] p-3.5">
+        {profile.photoDataUrl ? (
+          <img
+            src={profile.photoDataUrl}
+            alt={data.name}
+            className="h-12 w-12 shrink-0 rounded-xl object-cover"
+          />
+        ) : (
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#176b5b] text-sm font-bold text-white">
+            {data.initials}
+          </div>
+        )}
+        <div className="min-w-0">
+          <div className="truncate font-bold text-[#183638]">{data.name}</div>
+          <div className="truncate text-xs font-semibold text-[#176b5b]">
+            {data.role}
+          </div>
+          <div className="mt-0.5 truncate text-[10px] text-[#526967]">
+            {locationText} · {emailText}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-2.5 p-3.5">
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#176b5b]">
+            Profile Summary
+          </div>
+          <p className="mt-1 line-clamp-2 text-[11px] text-[#2e4644]">
+            {data.summaryText}
+          </p>
+        </div>
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#176b5b]">
+            Key Skills
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {skills.length > 0 ? (
+              skills.map((s) => (
+                <span
+                  key={s}
+                  className="rounded-md bg-[#f2f9f7] px-1.5 py-0.5 text-[10px] font-semibold text-[#176b5b] ring-1 ring-[#cce2dc]"
+                >
+                  {s}
+                </span>
+              ))
+            ) : (
+              <span className="text-[11px] text-[#8ca09d]">
+                No skills listed
+              </span>
+            )}
+          </div>
+        </div>
+        <MiniMetaGrid profile={profile} headingClass="text-[#176b5b]" />
+      </div>
+    </div>
+  );
+}

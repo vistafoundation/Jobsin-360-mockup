@@ -16,7 +16,6 @@ const NAV_LINKS = [
   { id: "sb-home", label: "Home" },
   { id: "sb-about", label: "About Me" },
   { id: "sb-skills", label: "Skills" },
-  { id: "sb-videos", label: "Videos" },
   { id: "sb-projects", label: "Projects" },
   { id: "sb-contact", label: "Contact" },
 ];
@@ -539,6 +538,15 @@ export function PortfolioSebTemplate({
             </ul>
           </div>
         </div>
+
+        <div className="mt-10 max-w-2xl">
+          {renderVideoSlot(
+            profile.primaryVideo,
+            "Primary Video Resume · About Me",
+            "Max duration: 3 minutes",
+            "primary"
+          )}
+        </div>
       </section>
 
       {/* 4. SKILLS, JOURNEY & ACHIEVEMENTS SECTION (.skills) */}
@@ -606,6 +614,14 @@ export function PortfolioSebTemplate({
                 </button>
               </div>
             )}
+            <div className="mt-5">
+              {renderVideoSlot(
+                profile.secondaryVideos[0],
+                "Education & Experience Video",
+                "Max duration: 5 minutes",
+                "secondary1"
+              )}
+            </div>
           </div>
 
           {/* Column 2: Computer Skills with Crimson Bars */}
@@ -654,6 +670,14 @@ export function PortfolioSebTemplate({
                 </button>
               </div>
             )}
+            <div className="mt-5">
+              {renderVideoSlot(
+                profile.secondaryVideos[1],
+                "Expertise & Skill Stack Video",
+                "Max duration: 5 minutes",
+                "secondary2"
+              )}
+            </div>
           </div>
 
           {/* Column 3: Achievements */}
@@ -737,40 +761,7 @@ export function PortfolioSebTemplate({
         </div>
       </section>
 
-      {/* 5. MY VIDEOS SECTION (All 3 Playable Slots) */}
-      <section
-        id="sb-videos"
-        className="mx-auto max-w-[1150px] scroll-mt-20 px-5 py-16 sm:px-8 sm:py-20"
-      >
-        <SectionHeader title="My Videos" isDark={isDark} />
-
-        <div className="space-y-6">
-          <div>
-            {renderVideoSlot(
-              profile.primaryVideo,
-              "Primary Video Resume",
-              "Max duration: 3 minutes",
-              "primary"
-            )}
-          </div>
-          <div className="grid gap-6 md:grid-cols-2">
-            {renderVideoSlot(
-              profile.secondaryVideos[0],
-              "Secondary Video 1",
-              "Max duration: 5 minutes",
-              "secondary1"
-            )}
-            {renderVideoSlot(
-              profile.secondaryVideos[1],
-              "Secondary Video 2",
-              "Max duration: 5 minutes",
-              "secondary2"
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. PROJECTS SECTION (.portofolio + .get-in-touch challenge card) */}
+      {/* 5. PROJECTS SECTION (.portofolio + .get-in-touch challenge card) */}
       <section
         id="sb-projects"
         className="mx-auto max-w-[1150px] scroll-mt-20 px-5 py-16 sm:px-8 sm:py-20"
@@ -1017,15 +1008,6 @@ export function PortfolioSebTemplate({
                   className="cursor-pointer hover:underline"
                 >
                   Skills
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => scrollTo("sb-videos")}
-                  className="cursor-pointer hover:underline"
-                >
-                  Videos
                 </button>
               </li>
               <li>

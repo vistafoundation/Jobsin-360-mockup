@@ -13,7 +13,7 @@ export const PORTFOLIO_ADDONS: PortfolioAddonMeta[] = [
   {
     id: "default",
     label: "Default",
-    icon: "✨",
+    icon: "",
     tagline: "Standard JOBSIN-360 portfolio palette",
     swatchLight: "#176b5b",
     swatchDark: "#3c8ef7",
@@ -21,7 +21,7 @@ export const PORTFOLIO_ADDONS: PortfolioAddonMeta[] = [
   {
     id: "teacher",
     label: "Teacher",
-    icon: "🎓",
+    icon: "",
     tagline: "Academic emerald & serif editorial styling",
     swatchLight: "#0f766e",
     swatchDark: "#34d399",
@@ -29,7 +29,7 @@ export const PORTFOLIO_ADDONS: PortfolioAddonMeta[] = [
   {
     id: "digital-marketing",
     label: "Digital Marketing",
-    icon: "📣",
+    icon: "",
     tagline: "Bold growth coral & campaign gradient styling",
     swatchLight: "#e11d48",
     swatchDark: "#fb7185",
@@ -37,7 +37,7 @@ export const PORTFOLIO_ADDONS: PortfolioAddonMeta[] = [
   {
     id: "animation",
     label: "Animation",
-    icon: "🎬",
+    icon: "",
     tagline: "Expressive studio violet & neon motion styling",
     swatchLight: "#7c3aed",
     swatchDark: "#a78bfa",
@@ -45,7 +45,7 @@ export const PORTFOLIO_ADDONS: PortfolioAddonMeta[] = [
   {
     id: "hr",
     label: "HR",
-    icon: "🤝",
+    icon: "",
     tagline: "Executive sapphire & corporate trust styling",
     swatchLight: "#1d4ed8",
     swatchDark: "#60a5fa",
