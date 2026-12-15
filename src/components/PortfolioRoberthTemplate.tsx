@@ -2,7 +2,7 @@
 
 import { SampleVideoPlayer } from "@/components/SampleVideoPlayer";
 import { formatDuration } from "@/lib/sample-profile";
-import type { ProfileData, ProjectItem } from "@/types/profile";
+import type { ProfileData, ProjectItem, VideoEntry } from "@/types/profile";
 import { useState } from "react";
 
 interface PortfolioRoberthTemplateProps {
@@ -45,6 +45,90 @@ function RoberthEmptyBox({
   );
 }
 
+function RoberthSectionVideo({
+  video,
+  variant,
+  badgeLabel,
+  durationLabel,
+  emptyLabel,
+  isDark,
+  lineBorder,
+  panelBg,
+  mutedText,
+  blueSoft,
+  onEditProfile,
+}: {
+  video: VideoEntry | null | undefined;
+  variant: "primary" | "secondary1" | "secondary2";
+  badgeLabel: string;
+  durationLabel: string;
+  emptyLabel: string;
+  isDark: boolean;
+  lineBorder: string;
+  panelBg: string;
+  mutedText: string;
+  blueSoft: string;
+  onEditProfile: () => void;
+}) {
+  return (
+    <div className="mt-8 max-w-2xl">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${lineBorder} ${blueSoft}`}
+        >
+          {badgeLabel}
+        </span>
+        <button
+          type="button"
+          onClick={onEditProfile}
+          className={`cursor-pointer rounded-full border px-3.5 py-1 text-xs font-semibold transition ${lineBorder} ${blueSoft} ${
+            isDark ? "hover:bg-[#67abff]/10" : "hover:bg-[#eff6ff]"
+          }`}
+        >
+          Manage videos →
+        </button>
+      </div>
+
+      {video ? (
+        <div className={`rounded-[20px] border p-4 ${lineBorder} ${panelBg}`}>
+          {video.objectUrl ? (
+            <video
+              src={video.objectUrl}
+              controls
+              className="aspect-video w-full rounded-xl bg-black object-contain"
+            />
+          ) : (
+            <SampleVideoPlayer
+              variant={variant}
+              title={video.title}
+              subtitle={video.caption}
+              totalSeconds={variant === "primary" ? 25 : 20}
+              compact={variant !== "primary"}
+            />
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="min-w-0">
+              <div className="truncate text-base font-bold">{video.title}</div>
+              <div className={`truncate text-xs ${mutedText}`}>{video.caption}</div>
+            </div>
+            <span
+              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${lineBorder} ${blueSoft}`}
+            >
+              {durationLabel}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <RoberthEmptyBox
+          label={emptyLabel}
+          isDark={isDark}
+          onEditProfile={onEditProfile}
+        />
+      )}
+    </div>
+  );
+}
+
 export function PortfolioRoberthTemplate({
   profile,
   isDark,
@@ -64,10 +148,6 @@ export function PortfolioRoberthTemplate({
     .slice(0, 2)
     .join("")
     .toUpperCase();
-
-  const secondaryVideos = profile.secondaryVideos.filter(
-    (v): v is NonNullable<typeof v> => Boolean(v)
-  );
 
   // Blueprint theme tokens
   const pageBg = isDark
@@ -339,138 +419,7 @@ export function PortfolioRoberthTemplate({
           </figure>
         </section>
 
-        {/* 2. VIDEO RESUME SHOWCASE (1 Primary max 3m + 2 Secondary max 5m) */}
-        <section id="rb-videos" className="scroll-mt-24">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-3xl font-bold tracking-tight">My Videos</h2>
-              <p className={`mt-1 text-sm ${mutedText}`}>
-                1 Primary video resume (max 3 min) &amp; 2 Secondary showcase
-                videos (max 5 min each)
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onEditProfile}
-              className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition ${lineBorder} ${blueSoft} ${
-                isDark ? "hover:bg-[#67abff]/10" : "hover:bg-[#eff6ff]"
-              }`}
-            >
-              Manage videos →
-            </button>
-          </div>
-
-          {profile.primaryVideo || secondaryVideos.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              {/* Primary Video (max 3 mins) */}
-              <div className="lg:col-span-7">
-                {profile.primaryVideo ? (
-                  <div
-                    className={`h-full rounded-[20px] border p-4 ${lineBorder} ${panelBg}`}
-                  >
-                    {profile.primaryVideo.objectUrl ? (
-                      <video
-                        src={profile.primaryVideo.objectUrl}
-                        controls
-                        className="aspect-video w-full rounded-xl bg-black object-contain"
-                      />
-                    ) : (
-                      <SampleVideoPlayer
-                        variant="primary"
-                        title={profile.primaryVideo.title}
-                        subtitle={profile.primaryVideo.caption}
-                        totalSeconds={25}
-                      />
-                    )}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-                      <div>
-                        <div className="text-base font-bold">
-                          {profile.primaryVideo.title}
-                        </div>
-                        <div className={`text-xs ${mutedText}`}>
-                          {profile.primaryVideo.caption}
-                        </div>
-                      </div>
-                      <span
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold ${lineBorder} ${blueSoft}`}
-                      >
-                        Primary · {formatDuration(profile.primaryVideo.durationSeconds)} / 03:00 max
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <RoberthEmptyBox
-                    label="No primary video uploaded (max 3 mins)."
-                    isDark={isDark}
-                    onEditProfile={onEditProfile}
-                  />
-                )}
-              </div>
-
-              {/* 2 Secondary Videos (max 5 mins each) */}
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-                {([0, 1] as const).map((idx) => {
-                  const vid = profile.secondaryVideos[idx];
-                  if (!vid) {
-                    return (
-                      <RoberthEmptyBox
-                        key={`sec-empty-${idx}`}
-                        label={`No secondary video #${idx + 1} uploaded (max 5 mins).`}
-                        isDark={isDark}
-                        onEditProfile={onEditProfile}
-                      />
-                    );
-                  }
-                  return (
-                    <div
-                      key={vid.id}
-                      className={`rounded-[20px] border p-3.5 ${lineBorder} ${panelBg}`}
-                    >
-                      {vid.objectUrl ? (
-                        <video
-                          src={vid.objectUrl}
-                          controls
-                          className="aspect-video w-full rounded-xl bg-black object-contain"
-                        />
-                      ) : (
-                        <SampleVideoPlayer
-                          variant={idx === 0 ? "secondary1" : "secondary2"}
-                          title={vid.title}
-                          subtitle={vid.caption}
-                          totalSeconds={20}
-                          compact
-                        />
-                      )}
-                      <div className="mt-2.5 flex items-center justify-between gap-2 px-1">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-bold">
-                            {vid.title}
-                          </div>
-                          <div className={`truncate text-[11px] ${mutedText}`}>
-                            Secondary #{idx + 1} · {vid.caption}
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${lineBorder} ${blueSoft}`}
-                        >
-                          {formatDuration(vid.durationSeconds)} / 05:00
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <RoberthEmptyBox
-              label="No videos uploaded yet (1 Primary 3m max + 2 Secondary 5m max)."
-              isDark={isDark}
-              onEditProfile={onEditProfile}
-            />
-          )}
-        </section>
-
-        {/* 3. EXPERIENCE & STICKY EDUCATION / ACHIEVEMENTS TIMELINE (roberth.dev .exp) */}
+        {/* 2. EXPERIENCE & STICKY EDUCATION / ACHIEVEMENTS TIMELINE (roberth.dev .exp) */}
         <section
           id="rb-experience"
           className="scroll-mt-24 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_21rem]"
@@ -602,6 +551,26 @@ export function PortfolioRoberthTemplate({
               )}
             </div>
           </aside>
+
+          <div className="lg:col-span-2">
+            <RoberthSectionVideo
+              video={profile.secondaryVideos[0]}
+              variant="secondary1"
+              badgeLabel="Education & Experience Video"
+              durationLabel={
+                profile.secondaryVideos[0]
+                  ? `Secondary #1 · ${formatDuration(profile.secondaryVideos[0].durationSeconds)} / 05:00`
+                  : ""
+              }
+              emptyLabel="No Education & Experience video uploaded (max 5 mins)."
+              isDark={isDark}
+              lineBorder={lineBorder}
+              panelBg={panelBg}
+              mutedText={mutedText}
+              blueSoft={blueSoft}
+              onEditProfile={onEditProfile}
+            />
+          </div>
         </section>
 
         {/* 4. PROJECTS GRID (roberth.dev .projects__grid) */}
@@ -749,6 +718,24 @@ export function PortfolioRoberthTemplate({
               onEditProfile={onEditProfile}
             />
           )}
+
+          <RoberthSectionVideo
+            video={profile.secondaryVideos[1]}
+            variant="secondary2"
+            badgeLabel="Expertise & Skill Stack Video"
+            durationLabel={
+              profile.secondaryVideos[1]
+                ? `Secondary #2 · ${formatDuration(profile.secondaryVideos[1].durationSeconds)} / 05:00`
+                : ""
+            }
+            emptyLabel="No Expertise & Skill Stack video uploaded (max 5 mins)."
+            isDark={isDark}
+            lineBorder={lineBorder}
+            panelBg={panelBg}
+            mutedText={mutedText}
+            blueSoft={blueSoft}
+            onEditProfile={onEditProfile}
+          />
         </section>
 
         {/* 5B. ACHIEVEMENTS SECTION */}
@@ -870,6 +857,24 @@ export function PortfolioRoberthTemplate({
               )}
             </div>
           </div>
+
+          <RoberthSectionVideo
+            video={profile.primaryVideo}
+            variant="primary"
+            badgeLabel="Primary Video Resume · About Me"
+            durationLabel={
+              profile.primaryVideo
+                ? `Primary · ${formatDuration(profile.primaryVideo.durationSeconds)} / 03:00 max`
+                : ""
+            }
+            emptyLabel="No primary video uploaded (max 3 mins)."
+            isDark={isDark}
+            lineBorder={lineBorder}
+            panelBg={panelBg}
+            mutedText={mutedText}
+            blueSoft={blueSoft}
+            onEditProfile={onEditProfile}
+          />
         </section>
 
         {/* 7. CONTACT SECTION */}

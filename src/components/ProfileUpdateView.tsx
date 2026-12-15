@@ -1,34 +1,35 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
 import {
-  DownloadIcon,
-  EyeIcon,
-  EyeOffIcon,
-  ShareIcon,
-} from "@/components/Icons";
-import {
-  AiResumePreview,
-  RESUME_TEMPLATES,
-  ResumeTemplateSelector,
+    AiMiniResumePreview,
+    AiResumePreview,
+    RESUME_TEMPLATES,
+    ResumeTemplateSelector,
 } from "@/components/AiResumeTemplates";
+import {
+    DownloadIcon,
+    EyeIcon,
+    EyeOffIcon,
+    ShareIcon,
+} from "@/components/Icons";
 import { PortfolioView } from "@/components/PortfolioView";
 import { SampleVideoPlayer } from "@/components/SampleVideoPlayer";
 import { VideoUploadModal } from "@/components/VideoUploadModal";
 import {
-  calculateProfileCompletion,
-  EMPTY_PROFILE_DATA,
-  formatDuration,
-  SAMPLE_PROFILE_DATA,
+    calculateProfileCompletion,
+    EMPTY_PROFILE_DATA,
+    formatDuration,
+    SAMPLE_PROFILE_DATA,
 } from "@/lib/sample-profile";
 import type {
-  PortfolioAddon,
-  PortfolioTemplate,
-  PortfolioTheme,
-  ProfileData,
-  ResumeTemplate,
-  VideoEntry,
+    PortfolioAddon,
+    PortfolioTemplate,
+    PortfolioTheme,
+    ProfileData,
+    ResumeTemplate,
+    VideoEntry,
 } from "@/types/profile";
+import React, { useEffect, useRef, useState } from "react";
 
 interface ProfileUpdateViewProps {
   profile: ProfileData;
@@ -136,6 +137,18 @@ export function ProfileUpdateView({
   const [newProjectTitle, setNewProjectTitle] = useState("");
   const [newProjectSub, setNewProjectSub] = useState("");
   const [toast, setToast] = useState("");
+  const [verifiedContact, setVerifiedContact] = useState<{
+    mobile: string;
+    email: string;
+  }>({ mobile: "", email: "" });
+  const [activeOtpModal, setActiveOtpModal] = useState<{
+    channel: "mobile" | "email";
+    sentOtp: string;
+    digits: string[];
+    error: string;
+    resendCooldown: number;
+  } | null>(null);
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const activeTemplate = portfolioTemplate ?? localTemplate;
   const activeTheme = portfolioTheme ?? localTheme;
@@ -168,9 +181,130 @@ export function ProfileUpdateView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [portfolioPreviewOpen]);
 
+  useEffect(() => {
+    if (!activeOtpModal || activeOtpModal.resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setActiveOtpModal((prev) =>
+        prev && prev.resendCooldown > 0
+          ? { ...prev, resendCooldown: prev.resendCooldown - 1 }
+          : prev
+      );
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [activeOtpModal]);
+
   function showToast(msg: string) {
     setToast(msg);
     window.setTimeout(() => setToast(""), 2800);
+  }
+
+  const isMobileVerified =
+    Boolean(profile.phone.trim()) &&
+    verifiedContact.mobile === profile.phone.trim();
+  const isEmailVerified =
+    Boolean(profile.email.trim()) &&
+    verifiedContact.email === profile.email.trim();
+
+  function handleSendOtp(channel: "mobile" | "email") {
+    const rawValue =
+      channel === "mobile" ? profile.phone.trim() : profile.email.trim();
+    const isValid =
+      channel === "mobile"
+        ? rawValue.replace(/\D/g, "").length >= 7
+        : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawValue);
+
+    if (!isValid) {
+      showToast(
+        channel === "mobile"
+          ? "Please enter a valid mobile number first."
+          : "Please enter a valid email address first."
+      );
+      return;
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    setActiveOtpModal({
+      channel,
+      sentOtp: code,
+      digits: ["", "", "", "", "", ""],
+      error: "",
+      resendCooldown: 30,
+    });
+    window.setTimeout(() => otpInputRefs.current[0]?.focus(), 40);
+    showToast(
+      `${channel === "mobile" ? "Mobile" : "Email"} OTP sent to ${rawValue}`
+    );
+  }
+
+  function handleOtpDigitChange(index: number, value: string) {
+    const digit = value.replace(/\D/g, "").slice(-1);
+    setActiveOtpModal((prev) => {
+      if (!prev) return null;
+      const nextDigits = [...prev.digits];
+      nextDigits[index] = digit;
+      return { ...prev, digits: nextDigits, error: "" };
+    });
+    if (digit && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  }
+
+  function handleOtpKeyDown(
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>
+  ) {
+    if (e.key === "Backspace" && !activeOtpModal?.digits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+    if (e.key === "Enter") {
+      handleVerifyOtp();
+    }
+    if (e.key === "Escape") {
+      setActiveOtpModal(null);
+    }
+  }
+
+  function handleOtpPaste(e: React.ClipboardEvent<HTMLInputElement>) {
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!pasted) return;
+    e.preventDefault();
+    const nextDigits = Array.from({ length: 6 }, (_, i) => pasted[i] ?? "");
+    setActiveOtpModal((prev) =>
+      prev ? { ...prev, digits: nextDigits, error: "" } : null
+    );
+    otpInputRefs.current[Math.min(pasted.length, 5)]?.focus();
+  }
+
+  function handleAutoFillDemoOtp() {
+    setActiveOtpModal((prev) =>
+      prev ? { ...prev, digits: prev.sentOtp.split(""), error: "" } : null
+    );
+  }
+
+  function handleVerifyOtp() {
+    if (!activeOtpModal) return;
+    const entered = activeOtpModal.digits.join("");
+    if (entered.length < 6) {
+      setActiveOtpModal((prev) =>
+        prev ? { ...prev, error: "Please enter all 6 digits." } : null
+      );
+      return;
+    }
+    if (entered !== activeOtpModal.sentOtp) {
+      setActiveOtpModal((prev) =>
+        prev ? { ...prev, error: "Incorrect OTP code. Please try again." } : null
+      );
+      return;
+    }
+
+    const { channel } = activeOtpModal;
+    const targetValue =
+      channel === "mobile" ? profile.phone.trim() : profile.email.trim();
+    setVerifiedContact((prev) => ({ ...prev, [channel]: targetValue }));
+    setActiveOtpModal(null);
+    showToast(
+      `${channel === "mobile" ? "Mobile number" : "Email address"} verified successfully!`
+    );
   }
 
   function scrollToSection(step: 1 | 2 | 3) {
@@ -419,14 +553,6 @@ export function ProfileUpdateView({
     showToast("Use Download Resume to save and share your resume file.");
   }
 
-  const initials = (profile.fullName || "U")
-    .trim()
-    .split(/\s+/)
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-
   return (
     <div className="mx-auto max-w-[1380px] p-4 sm:p-6">
       {toast && (
@@ -454,7 +580,7 @@ export function ProfileUpdateView({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
               <div>
                 <label
                   htmlFor="personalFullName"
@@ -468,49 +594,155 @@ export function ProfileUpdateView({
                   placeholder="Enter your full name"
                   value={profile.fullName}
                   onChange={(e) => patch({ fullName: e.target.value })}
-                  className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
+                  className="w-full rounded-[10px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:ring-2 focus:ring-[#176b5b]/15 focus:outline-none"
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="personalMobile"
-                  className="mb-1 block text-xs font-bold text-[#183638]"
-                >
-                  Mobile Number{" "}
-                  <span className="font-semibold text-[#176b5b]">
-                    (Optional)
-                  </span>
-                </label>
-                <input
-                  id="personalMobile"
-                  type="tel"
-                  placeholder="+91 98XXXXXXXX"
-                  value={profile.phone}
-                  onChange={(e) => patch({ phone: e.target.value })}
-                  className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
-                />
-              </div>
+              {(
+                [
+                  {
+                    channel: "mobile" as const,
+                    id: "personalMobile",
+                    label: "Mobile Number",
+                    type: "tel",
+                    placeholder: "+91 98XXXXXXXX",
+                    value: profile.phone,
+                    verified: isMobileVerified,
+                    onValueChange: (val: string) => patch({ phone: val }),
+                  },
+                  {
+                    channel: "email" as const,
+                    id: "personalEmail",
+                    label: "Email",
+                    type: "email",
+                    placeholder: "you@example.com",
+                    value: profile.email,
+                    verified: isEmailVerified,
+                    onValueChange: (val: string) => patch({ email: val }),
+                  },
+                ] as const
+              ).map((field) => (
+                <div key={field.channel}>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={field.id}
+                      className="block text-xs font-bold text-[#183638]"
+                    >
+                      {field.label}{" "}
+                      <span className="font-semibold text-[#176b5b]">
+                        (Optional)
+                      </span>
+                    </label>
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-wide ${
+                        field.verified ? "text-[#13795b]" : "text-[#7a908d]"
+                      }`}
+                    >
+                      {field.verified ? "OTP Verified" : "Unverified"}
+                    </span>
+                  </div>
 
-              <div>
-                <label
-                  htmlFor="personalEmail"
-                  className="mb-1 block text-xs font-bold text-[#183638]"
-                >
-                  Email{" "}
-                  <span className="font-semibold text-[#176b5b]">
-                    (Optional)
-                  </span>
-                </label>
-                <input
-                  id="personalEmail"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={profile.email}
-                  onChange={(e) => patch({ email: e.target.value })}
-                  className="w-full rounded-[9px] border border-[#cbdad7] bg-white px-3 py-2.5 text-sm text-[#183638] focus:border-[#176b5b] focus:outline-none"
-                />
-              </div>
+                  <div
+                    className={`flex items-center gap-1.5 rounded-[10px] border px-2 py-1.5 transition focus-within:ring-2 ${
+                      field.verified
+                        ? "border-[#84cbb2] bg-[#f3fbf7] focus-within:border-[#176b5b] focus-within:ring-[#176b5b]/15"
+                        : "border-[#cbdad7] bg-white focus-within:border-[#176b5b] focus-within:ring-[#176b5b]/15"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                        field.verified
+                          ? "bg-[#daf3e7] text-[#116447]"
+                          : "bg-[#f1f6f5] text-[#4c6966]"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {field.channel === "mobile" ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          className="h-3.5 w-3.5"
+                        >
+                          <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                          <path d="M10.5 18h3" strokeLinecap="round" />
+                        </svg>
+                      ) : (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          className="h-3.5 w-3.5"
+                        >
+                          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                          <path d="m4 7 8 6 8-6" strokeLinecap="round" />
+                        </svg>
+                      )}
+                    </span>
+
+                    <input
+                      id={field.id}
+                      type={field.type}
+                      placeholder={field.placeholder}
+                      value={field.value}
+                      onChange={(e) => field.onValueChange(e.target.value)}
+                      className="min-w-0 flex-1 bg-transparent py-1 text-sm text-[#183638] placeholder:text-[#96aaa7] focus:outline-none"
+                    />
+
+                    {field.verified ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#a9dfc7] bg-[#dcf5ea] px-2 py-1 text-[11px] font-bold text-[#0f5c43]">
+                        <svg
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          className="h-3.5 w-3.5"
+                        >
+                          <path
+                            fillRule="evenodd"
+                            d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.707-9.293a1 1 0 0 0-1.414-1.414L9 10.586 7.707 9.293a1 1 0 0 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z"
+                            clipRule="evenodd"
+                          />
+                        </svg>
+                        Verified
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSendOtp(field.channel)}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-gradient-to-r from-[#176b5b] to-[#1e8773] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition hover:from-[#125649] hover:to-[#176b5b] active:scale-[0.98]"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          className="h-3 w-3"
+                        >
+                          <path
+                            d="M12 3 4 6.5v5.2c0 4.9 3.4 9.4 8 10.8 4.6-1.4 8-5.9 8-10.8V6.5L12 3Z"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d="m9.5 12.2 1.8 1.8 3.6-3.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        Verify
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="mt-1 text-[11px] text-[#6d8481]">
+                    {field.verified
+                      ? "Verified via OTP. Editing this field resets verification."
+                      : `Verify with 6-digit ${
+                          field.channel === "mobile" ? "Mobile" : "Email"
+                        } OTP`}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -1789,82 +2021,23 @@ export function ProfileUpdateView({
               })}
             </div>
 
-            {/* Live Mini Resume Card */}
-            <div className="mt-4 rounded-2xl border border-[#dce6e3] bg-[#fafcfb] p-4">
-              <div className="flex items-center gap-3">
-                {profile.photoDataUrl ? (
-                  <img
-                    src={profile.photoDataUrl}
-                    alt={profile.fullName || "Avatar"}
-                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                  />
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#d6ebe5] text-base font-bold text-[#103438]">
-                    {initials}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <div className="truncate font-bold text-[#183638]">
-                    {profile.fullName || "Your Full Name"}
-                  </div>
-                  <div className="truncate text-xs font-medium text-[#176b5b]">
-                    {profile.designation || "Designation / Role"}
-                  </div>
-                  <div className="mt-0.5 truncate text-[11px] text-[#657d7b]">
-                    {profile.location || "Location"}
-                  </div>
-                  <div className="truncate text-[11px] text-[#657d7b]">
-                    {profile.email || "you@example.com"}
-                  </div>
-                </div>
-              </div>
+            {(() => {
+              const currentMeta = RESUME_TEMPLATES.find(
+                (t) => t.id === activeResumeTemplate
+              );
+              return currentMeta ? (
+                <p className="mt-2 text-[11px] text-[#5c726f]">
+                  <b className="text-[#183638]">{currentMeta.name}:</b>{" "}
+                  {currentMeta.design} · {currentMeta.suitableFor}
+                </p>
+              ) : null;
+            })()}
 
-              <div className="mt-4 space-y-3 border-t border-[#e5eeeb] pt-3">
-                <div>
-                  <div className="text-xs font-bold text-[#1e3a5f]">
-                    Professional Summary
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-[#5c726f]">
-                    {profile.summary || "Add summary in step 1..."}
-                  </p>
-                </div>
-
-                <div>
-                  <div className="text-xs font-bold text-[#1e3a5f]">Skills</div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {profile.skills.length > 0 ? (
-                      profile.skills.slice(0, 5).map((s) => (
-                        <span
-                          key={s}
-                          className="rounded bg-[#e8f5ef] px-1.5 py-0.5 text-[10px] font-semibold text-[#176b5b]"
-                        >
-                          {s}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-[11px] text-[#8ca09d]">
-                        No skills listed
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div>
-                    <div className="font-bold text-[#1e3a5f]">Experience</div>
-                    <div className="truncate text-[#657d7b]">
-                      {profile.totalExperience || "Not set"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="font-bold text-[#1e3a5f]">Education</div>
-                    <div className="truncate text-[#657d7b]">
-                      {profile.qualification || "Not set"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Live Mini Resume Card synced with selected template */}
+            <AiMiniResumePreview
+              profile={profile}
+              template={activeResumeTemplate}
+            />
 
             <div className="mt-4 space-y-2">
               <button
@@ -1975,6 +2148,170 @@ export function ProfileUpdateView({
                   scrollToSection(3);
                 }}
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Attractive Mobile / Email OTP Verification Modal */}
+      {activeOtpModal && (
+        <div
+          className="fixed inset-0 z-[50] flex items-center justify-center bg-[#0d2224]/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            activeOtpModal.channel === "mobile"
+              ? "Mobile OTP Verification"
+              : "Email OTP Verification"
+          }
+          onClick={() => setActiveOtpModal(null)}
+        >
+          <div
+            className="relative w-full max-w-md overflow-hidden rounded-[24px] border border-[#d6e5e0] bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top decorative accent bar */}
+            <div className="h-2 w-full bg-gradient-to-r from-[#135447] via-[#176b5b] to-[#2da58c]" />
+
+            <button
+              type="button"
+              onClick={() => setActiveOtpModal(null)}
+              aria-label="Close OTP verification"
+              className="absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#dce6e3] bg-white text-sm text-[#566e6b] transition hover:border-[#176b5b] hover:text-[#183638]"
+            >
+              ✕
+            </button>
+
+            <div className="p-6 sm:p-7">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#cde5dc] bg-gradient-to-br from-[#eaf6f1] to-[#d6efe5] text-[#176b5b] shadow-xs">
+                {activeOtpModal.channel === "mobile" ? (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="h-7 w-7"
+                  >
+                    <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                    <path d="M10.5 18h3" strokeLinecap="round" />
+                  </svg>
+                ) : (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="h-7 w-7"
+                  >
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <path d="m4 7 8 6 8-6" strokeLinecap="round" />
+                  </svg>
+                )}
+              </div>
+
+              <div className="text-center">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#eaf5f1] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#176b5b]">
+                  {activeOtpModal.channel === "mobile"
+                    ? "Mobile OTP Verification"
+                    : "Email OTP Verification"}
+                </span>
+                <h3 className="mt-2 text-xl font-bold tracking-tight text-[#183638]">
+                  Enter 6-Digit Verification Code
+                </h3>
+                <p className="mt-1.5 text-xs text-[#657d7b]">
+                  We sent a one-time passcode to{" "}
+                  <span className="inline-block rounded-md bg-[#f2f7f5] px-2 py-0.5 font-semibold text-[#183638]">
+                    {activeOtpModal.channel === "mobile"
+                      ? profile.phone.trim()
+                      : profile.email.trim()}
+                  </span>
+                </p>
+              </div>
+
+              {/* Demo OTP Helper Pill */}
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#a6d5c4] bg-[#f4fbf8] px-3.5 py-2 text-xs">
+                <span className="text-[#35524f]">
+                  Demo OTP:{" "}
+                  <b className="font-mono text-sm tracking-widest text-[#176b5b]">
+                    {activeOtpModal.sentOtp}
+                  </b>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAutoFillDemoOtp}
+                  className="cursor-pointer rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-[#176b5b] ring-1 ring-[#b9dfd1] transition hover:bg-[#eaf5f1]"
+                >
+                  Auto-fill
+                </button>
+              </div>
+
+              {/* 6-Digit OTP Input Boxes */}
+              <div className="mt-5 flex justify-center gap-2 sm:gap-2.5">
+                {activeOtpModal.digits.map((digit, index) => (
+                  <input
+                    key={index}
+                    ref={(el) => {
+                      otpInputRefs.current[index] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    aria-label={`OTP digit ${index + 1}`}
+                    value={digit}
+                    onChange={(e) => handleOtpDigitChange(index, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                    onPaste={handleOtpPaste}
+                    className={`h-12 w-10 rounded-xl border-2 text-center text-lg font-bold transition focus:outline-none sm:w-12 ${
+                      activeOtpModal.error
+                        ? "border-[#e68a8a] bg-[#fff8f8] text-[#b42318] focus:border-[#c63636]"
+                        : digit
+                        ? "border-[#176b5b] bg-[#f3fbf7] text-[#183638]"
+                        : "border-[#d2e0dd] bg-[#f9fbfa] text-[#183638] focus:border-[#176b5b] focus:bg-white focus:ring-2 focus:ring-[#176b5b]/15"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {activeOtpModal.error && (
+                <div className="mt-3 rounded-lg border border-[#f5c2c2] bg-[#fef2f2] px-3 py-2 text-center text-xs font-medium text-[#b42318]">
+                  {activeOtpModal.error}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleVerifyOtp}
+                className="mt-5 w-full cursor-pointer rounded-xl bg-gradient-to-r from-[#176b5b] to-[#1f8a75] py-3 text-sm font-bold text-white shadow-md transition hover:from-[#125649] hover:to-[#176b5b] active:scale-[0.99]"
+              >
+                Verify & Confirm
+              </button>
+
+              <div className="mt-4 flex items-center justify-between text-xs text-[#657d7b]">
+                {activeOtpModal.resendCooldown > 0 ? (
+                  <span>
+                    Resend code in{" "}
+                    <b className="text-[#183638]">
+                      {activeOtpModal.resendCooldown}s
+                    </b>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleSendOtp(activeOtpModal.channel)}
+                    className="cursor-pointer font-bold text-[#176b5b] hover:underline"
+                  >
+                    Resend OTP
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveOtpModal(null)}
+                  className="cursor-pointer font-semibold text-[#566e6b] hover:text-[#183638]"
+                >
+                  Change{" "}
+                  {activeOtpModal.channel === "mobile" ? "Number" : "Email"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -34,6 +34,7 @@ import type {
   PortfolioTheme,
   ProfileData,
   ProjectItem,
+  VideoEntry,
 } from "@/types/profile";
 import { type ReactNode, useEffect, useState } from "react";
 
@@ -246,6 +247,124 @@ function EmptySectionBox({
   );
 }
 
+function SectionVideoCard({
+  video,
+  variant,
+  badgeLabel,
+  metaLabel,
+  emptyLabel,
+  isDark,
+  cardBorder,
+  cardSurface,
+  mutedText,
+  accentText,
+  onEditProfile,
+}: {
+  video: VideoEntry | null | undefined;
+  variant: "primary" | "secondary1" | "secondary2";
+  badgeLabel: string;
+  metaLabel: string;
+  emptyLabel: string;
+  isDark: boolean;
+  cardBorder: string;
+  cardSurface: string;
+  mutedText: string;
+  accentText: string;
+  onEditProfile: () => void;
+}) {
+  return (
+    <div className="mt-8 max-w-2xl">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wider ${cardBorder} ${
+            isDark
+              ? "bg-[#161b22]/85 text-[#d3d7df]"
+              : "bg-white text-[#183638] shadow-[0_2px_10px_rgba(15,45,50,0.04)]"
+          }`}
+        >
+          <span
+            className={`flex h-4 w-4 items-center justify-center rounded-full ${
+              isDark
+                ? "bg-[#3c8ef7]/15 text-[#67abff]"
+                : "bg-[#176b5b]/12 text-[#176b5b]"
+            }`}
+          >
+            <VideoIcon className="h-3 w-3" />
+          </span>
+          <span>{badgeLabel}</span>
+          <span
+            aria-hidden="true"
+            className="ml-0.5 inline-flex h-2.5 items-end gap-0.5"
+          >
+            {[0, 0.2, 0.4, 0.1].map((delay, idx) => (
+              <span
+                key={idx}
+                style={{ animationDelay: `${delay}s` }}
+                className={`pf-eq-bar w-[2px] rounded-full ${
+                  idx % 2 === 0 ? "h-2.5" : "h-1.5"
+                } ${isDark ? "bg-[#3c8ef7]" : "bg-[#176b5b]"}`}
+              />
+            ))}
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={onEditProfile}
+          className={`group inline-flex cursor-pointer items-center gap-1 text-xs font-semibold hover:underline ${accentText}`}
+        >
+          <span>Manage videos</span>
+          <span className="transition-transform duration-200 group-hover:translate-x-1">
+            →
+          </span>
+        </button>
+      </div>
+
+      {video ? (
+        <div
+          className={`overflow-hidden rounded-[20px] border p-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${cardBorder} ${cardSurface}`}
+        >
+          {video.objectUrl ? (
+            <video
+              src={video.objectUrl}
+              controls
+              className="aspect-video w-full rounded-xl bg-black object-contain"
+            />
+          ) : (
+            <SampleVideoPlayer
+              variant={variant}
+              title={video.title}
+              subtitle={video.caption}
+              totalSeconds={variant === "primary" ? 25 : 20}
+              compact
+            />
+          )}
+          <div className="mt-2.5 flex items-center justify-between gap-3 px-1">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">{video.title}</div>
+              <div className={`truncate text-xs ${mutedText}`}>{metaLabel}</div>
+            </div>
+            <span
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                isDark
+                  ? "bg-[#3c8ef7]/15 text-[#3c8ef7]"
+                  : "bg-[#e8f5ef] text-[#176b5b]"
+              }`}
+            >
+              {formatDuration(video.durationSeconds)}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <EmptySectionBox
+          label={emptyLabel}
+          isDark={isDark}
+          onEditProfile={onEditProfile}
+        />
+      )}
+    </div>
+  );
+}
+
 export function PortfolioView({
   profile: rawProfile,
   template,
@@ -407,10 +526,6 @@ export function PortfolioView({
   const { canvasClass, cardBorder, cardSurface, mutedText, accentText, ctaGradient } =
     addonTokens;
 
-  const secondaryVideos = profile.secondaryVideos.filter(
-    (v): v is NonNullable<typeof v> => Boolean(v)
-  );
-
   return (
     <div
       className={`min-h-[calc(100vh-61px)] transition-colors duration-300 ${canvasClass}`}
@@ -547,7 +662,7 @@ export function PortfolioView({
                   : "border-[#cbdad7] bg-white text-[#183638] hover:border-[#183638]/40"
               }`}
             >
-              📄 AI Resume
+               AI Resume
             </button>
 
             <button
@@ -555,7 +670,7 @@ export function PortfolioView({
               onClick={onEditProfile}
               className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold text-white transition ${addonTokens.topActiveChip}`}
             >
-              ✏️ Update Profile
+               Update Profile
             </button>
           </div>
         </div>
@@ -843,167 +958,6 @@ export function PortfolioView({
                 onEditProfile={onEditProfile}
               />
             )}
-
-            {/* Video Resume Showcase (1 Primary max 3m + 2 Secondary max 5m) */}
-            <div className="mt-10">
-              <div className="mb-4 flex items-center justify-between">
-                <span
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold tracking-wider ${cardBorder} ${
-                    isDark
-                      ? "bg-[#161b22]/85 text-[#d3d7df]"
-                      : "bg-white text-[#183638] shadow-[0_2px_10px_rgba(15,45,50,0.04)]"
-                  }`}
-                >
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full ${
-                      isDark
-                        ? "bg-[#3c8ef7]/15 text-[#67abff]"
-                        : "bg-[#176b5b]/12 text-[#176b5b]"
-                    }`}
-                  >
-                    <VideoIcon className="h-3.5 w-3.5" />
-                  </span>
-                  <span>VIDEO RESUME</span>
-                  <span
-                    aria-hidden="true"
-                    className="ml-0.5 inline-flex h-3 items-end gap-0.5"
-                  >
-                    {[0, 0.2, 0.4, 0.1].map((delay, idx) => (
-                      <span
-                        key={idx}
-                        style={{ animationDelay: `${delay}s` }}
-                        className={`pf-eq-bar w-[2.5px] rounded-full ${
-                          idx % 2 === 0 ? "h-3" : "h-2"
-                        } ${isDark ? "bg-[#3c8ef7]" : "bg-[#176b5b]"}`}
-                      />
-                    ))}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={onEditProfile}
-                  className={`group inline-flex cursor-pointer items-center gap-1 text-xs font-semibold hover:underline ${accentText}`}
-                >
-                  <span>Manage videos</span>
-                  <span className="transition-transform duration-200 group-hover:translate-x-1">
-                    →
-                  </span>
-                </button>
-              </div>
-
-              {profile.primaryVideo || secondaryVideos.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-                  {/* Primary Video (max 3 mins) */}
-                  <div className="md:col-span-7">
-                    {profile.primaryVideo ? (
-                      <div
-                        className={`overflow-hidden rounded-[20px] border p-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${cardBorder} ${cardSurface}`}
-                      >
-                        {profile.primaryVideo.objectUrl ? (
-                          <video
-                            src={profile.primaryVideo.objectUrl}
-                            controls
-                            className="aspect-video w-full rounded-xl bg-black object-contain"
-                          />
-                        ) : (
-                          <SampleVideoPlayer
-                            variant="primary"
-                            title={profile.primaryVideo.title}
-                            subtitle={profile.primaryVideo.caption}
-                            totalSeconds={25}
-                            compact
-                          />
-                        )}
-                        <div className="mt-2.5 flex items-center justify-between px-1">
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-bold">
-                              {profile.primaryVideo.title}
-                            </div>
-                            <div className={`truncate text-xs ${mutedText}`}>
-                              Primary Video · Max 3 min
-                            </div>
-                          </div>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                              isDark
-                                ? "bg-[#3c8ef7]/15 text-[#3c8ef7]"
-                                : "bg-[#e8f5ef] text-[#176b5b]"
-                            }`}
-                          >
-                            {formatDuration(profile.primaryVideo.durationSeconds)}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <EmptySectionBox
-                        label="No primary video uploaded (max 3 mins)."
-                        isDark={isDark}
-                        onEditProfile={onEditProfile}
-                      />
-                    )}
-                  </div>
-
-                  {/* Secondary Videos (up to 2, max 5 mins each) */}
-                  <div className="space-y-4 md:col-span-5">
-                    {secondaryVideos.length > 0 ? (
-                      secondaryVideos.map((vid, idx) => (
-                        <div
-                          key={vid.id}
-                          className={`overflow-hidden rounded-[18px] border p-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${cardBorder} ${cardSurface}`}
-                        >
-                          {vid.objectUrl ? (
-                            <video
-                              src={vid.objectUrl}
-                              controls
-                              className="aspect-video w-full rounded-lg bg-black object-contain"
-                            />
-                          ) : (
-                            <SampleVideoPlayer
-                              variant={idx === 0 ? "secondary1" : "secondary2"}
-                              title={vid.title}
-                              subtitle={vid.caption}
-                              totalSeconds={20}
-                              compact
-                            />
-                          )}
-                          <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-bold">
-                                {vid.title}
-                              </div>
-                              <div className={`text-[11px] ${mutedText}`}>
-                                Secondary #{idx + 1} · Max 5 min
-                              </div>
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                isDark
-                                  ? "bg-[#3c8ef7]/15 text-[#3c8ef7]"
-                                  : "bg-[#e8f5ef] text-[#176b5b]"
-                              }`}
-                            >
-                              {formatDuration(vid.durationSeconds)}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <EmptySectionBox
-                        label="No secondary videos uploaded (up to 2 videos, max 5 mins each)."
-                        isDark={isDark}
-                        onEditProfile={onEditProfile}
-                      />
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <EmptySectionBox
-                  label="No video resumes added yet. Upload 1 primary video (max 3 mins) and up to 2 secondary videos (max 5 mins each)."
-                  isDark={isDark}
-                  onEditProfile={onEditProfile}
-                />
-              )}
-            </div>
           </section>
 
           {/* 2. STATISTICS */}
@@ -1121,6 +1075,20 @@ export function PortfolioView({
                 onEditProfile={onEditProfile}
               />
             )}
+
+            <SectionVideoCard
+              video={profile.primaryVideo}
+              variant="primary"
+              badgeLabel="VIDEO RESUME · ABOUT ME"
+              metaLabel="Primary Video · Max 3 min"
+              emptyLabel="No Primary Introduction video uploaded (max 3 mins)."
+              isDark={isDark}
+              cardBorder={cardBorder}
+              cardSurface={cardSurface}
+              mutedText={mutedText}
+              accentText={accentText}
+              onEditProfile={onEditProfile}
+            />
           </section>
 
           {/* 4. MY JOURNEY / RESUME TIMELINE */}
@@ -1243,6 +1211,20 @@ export function PortfolioView({
                 onEditProfile={onEditProfile}
               />
             )}
+
+            <SectionVideoCard
+              video={profile.secondaryVideos[0]}
+              variant="secondary1"
+              badgeLabel="EDUCATION & EXPERIENCE VIDEO"
+              metaLabel="Secondary #1 · Max 5 min"
+              emptyLabel="No Education & Experience video uploaded (max 5 mins)."
+              isDark={isDark}
+              cardBorder={cardBorder}
+              cardSurface={cardSurface}
+              mutedText={mutedText}
+              accentText={accentText}
+              onEditProfile={onEditProfile}
+            />
           </section>
 
           {/* 5. COMPANIES */}
@@ -1397,6 +1379,20 @@ export function PortfolioView({
                 onEditProfile={onEditProfile}
               />
             )}
+
+            <SectionVideoCard
+              video={profile.secondaryVideos[1]}
+              variant="secondary2"
+              badgeLabel="EXPERTISE & SKILL STACK VIDEO"
+              metaLabel="Secondary #2 · Max 5 min"
+              emptyLabel="No Expertise & Skill Stack video uploaded (max 5 mins)."
+              isDark={isDark}
+              cardBorder={cardBorder}
+              cardSurface={cardSurface}
+              mutedText={mutedText}
+              accentText={accentText}
+              onEditProfile={onEditProfile}
+            />
           </section>
 
           {/* 7. MY PROJECTS (Bento Grid matching lukasbreuer.de) */}
