@@ -17,7 +17,7 @@ import {
 import { effectiveFacts, verifiedContacts } from "../services/ownerAdapters";
 import { settleOrgCredits, syncOrgBalances } from "../services/orgCredits";
 import { watchWorkspace } from "@/features/organization/workspace-data";
-import { authorizeSelection, listContextOptions, runMaintenance, PERSONAL_CONTEXT_ID, type AuthorizedScope } from "../services/contextService";
+import { authorizeSelection, listContextOptions, runMaintenance, selectContext, PERSONAL_CONTEXT_ID, type AuthorizedScope } from "../services/contextService";
 import { errorMessage } from "../services/errors";
 import type { HireTalentState } from "../types";
 
@@ -113,15 +113,31 @@ export function useHireTalent(accountKey: string) {
 
 export type HireTalentApi = ReturnType<typeof useHireTalent>;
 
-/** The navbar always reflects the account's personal payer, even when hiring for a company. */
-export function usePersonalRecruitmentCredits(accountKey: string): number {
-  return useSyncExternalStore(
+/** Uses the same authorized payer as the hiring dashboard. Outside Hire Talent, show personal credits. */
+export function useRecruitmentCreditSummary(accountKey: string, followHiringContext: boolean) {
+  const state = useSyncExternalStore(
     subscribeHireTalent,
-    () => payerAccount(getHireTalentSnapshot(accountKey), PERSONAL_CONTEXT_ID).balance,
-    () => 0
+    () => getHireTalentSnapshot(accountKey),
+    () => null,
   );
+  const personal = state ? payerAccount(state, PERSONAL_CONTEXT_ID).balance : 0;
+  if (state && followHiringContext && state.active?.mode === "OFFICIAL") {
+    try {
+      const scope = authorizeSelection(accountKey, state, effectiveFacts(accountKey, state), state.active);
+      return { personal, balance: payerAccount(state, scope.payerId).balance, label: scope.payerLabel, official: true };
+    } catch {
+      // A revoked hiring context must not show a company's credit balance.
+    }
+  }
+  return { personal, balance: personal, label: "Personal credits", official: false };
 }
 
-export function openRecruitmentCredits(accountKey: string) {
-  updateHireTalent(accountKey, (state) => ({ ...state, lastTab: "credits" }));
+export function openRecruitmentCredits(accountKey: string, keepOfficialContext = false) {
+  updateHireTalent(accountKey, (state) => {
+    if (keepOfficialContext && state.active?.mode === "OFFICIAL") return { ...state, lastTab: "credits" };
+    const active = selectContext(accountKey, state, effectiveFacts(accountKey, state), {
+      contextId: PERSONAL_CONTEXT_ID, mode: "PERSONAL",
+    });
+    return { ...active, lastTab: "credits" };
+  });
 }

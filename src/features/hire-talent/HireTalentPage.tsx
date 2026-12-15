@@ -81,7 +81,8 @@ export function HireTalentPage({ accountKey, onOpenFindJob, organizationWorkspac
   }
 
   const profile = api.state.profile;
-  const showSetup = editing || (!lockedContextId && profile.status !== "COMPLETED" && !profile.setupSkippedAt);
+  const openingCredits = api.state.lastTab === "credits" && Boolean(api.scope);
+  const showSetup = editing || (!lockedContextId && !openingCredits && profile.status !== "COMPLETED" && !profile.setupSkippedAt);
 
   if (showSetup) {
     return (

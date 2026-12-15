@@ -23,8 +23,7 @@ export function CreditsTab({ hub }: { hub: Hub }) {
   return (
     <div className="space-y-4">
       <InfoNote tone="amber">
-        <b>Mock credit ledger — test only.</b> Balances, charges and refunds here are simulated in your browser and are not financial transactions. The navbar shows the personal recruitment balance.
-        Official hiring contexts use their organization’s recruitment balance.
+        <b>Mock credit ledger — test only.</b> Balances, charges and refunds here are simulated in your browser and are not financial transactions. The navbar and this tab show the balance for your selected hiring context.
       </InfoNote>
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -49,7 +48,7 @@ export function CreditsTab({ hub }: { hub: Hub }) {
           <dd className="font-semibold md:col-span-2">{TEST_TARIFF.videoResumeView} · charged when the video starts</dd>
           <dt>Rewatch a video resume</dt>
           <dd className="font-semibold md:col-span-2">{TEST_TARIFF.videoResumeRewatch} per play</dd>
-          <dt>Open a profile again (Recently viewed, Saved talent)</dt>
+          <dt>Open full profile and shared previews (Recently viewed, Saved talent)</dt>
           <dd className="font-semibold md:col-span-2">{TEST_TARIFF.profileReopen} per open</dd>
           <dt>Profile of a candidate who applied to your job</dt>
           <dd className="font-semibold md:col-span-2">Free</dd>

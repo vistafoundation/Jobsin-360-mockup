@@ -8,6 +8,7 @@
  * `ProfileReadinessPort` and `ProfileWritePort` calls when the backend exists.
  */
 
+import { validateProfessionalDetails } from "../../utils/validation";
 import type { ProfessionalProfileRecord } from "../../types";
 import type { MissingItem } from "../types";
 
@@ -22,15 +23,15 @@ export function confirmedResumeRevision(record: ProfessionalProfileRecord): stri
 
 /** M2 ProfileReadinessPort.check(actor, 'APPLY_JOB') + M12 age decision (RE-01). */
 export function checkApplyReadiness(record: ProfessionalProfileRecord): MissingItem[] {
-  const d = record.details;
+  const errors = validateProfessionalDetails(record.details);
   const missing: MissingItem[] = [];
-  if (d.fullName.trim().length < 2) missing.push("fullName");
-  if (d.location.trim().length < 2) missing.push("location");
-  if (!d.designation.trim()) missing.push("designation");
-  if (!d.qualification) missing.push("qualification");
-  if (!d.workExperienceType) missing.push("workExperienceType");
-  if (d.skills.length === 0) missing.push("skills");
-  if (!d.isAdultConfirmed) missing.push("age");
+  if (errors.fullName) missing.push("fullName");
+  if (errors.location) missing.push("location");
+  if (errors.designation) missing.push("designation");
+  if (errors.qualification) missing.push("qualification");
+  if (errors.workExperienceType || errors.totalExperience) missing.push("workExperienceType");
+  if (errors.skills) missing.push("skills");
+  if (errors.isAdultConfirmed) missing.push("age");
   if (!confirmedResumeRevision(record)) missing.push("textResume");
   return missing;
 }

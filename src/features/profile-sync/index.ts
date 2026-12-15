@@ -7,7 +7,7 @@
  * Edits made in Find a Job flow back into My Profile when they are newer.
  */
 
-import { getProfileSnapshot, type ProfessionalProfileRecord } from "@/features/find-a-job";
+import { getProfileSnapshot, type ProfilePrefill, type ProfessionalProfileRecord } from "@/features/find-a-job";
 import { updateProfile } from "@/features/find-a-job/services/profileStorage";
 import type { ProfileData } from "@/types/profile";
 
@@ -51,6 +51,18 @@ export function loadMyProfile(accountKey: string): StoredProfile | null {
 const isEmpty = (v: unknown) => v === "" || v === undefined || v === null || (Array.isArray(v) && v.length === 0);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Seed saved fields. Age confirmation is copied only by an explicit profile edit. */
+export function savedProfilePrefill(stored: StoredProfile): ProfilePrefill["savedProfile"] {
+  if (!stored.savedAt) return undefined;
+  return {
+    savedAt: stored.savedAt,
+    details: Object.fromEntries(DETAIL_FIELDS.filter(field => field !== "isAdultConfirmed" && !isEmpty(stored.profile[field]))
+      .map(field => [field, stored.profile[field]])),
+    preferences: Object.fromEntries(PREFERENCE_FIELDS.filter(field => !isEmpty(stored.profile[field]))
+      .map(field => [field, stored.profile[field]])),
+  };
+}
+
 /** My Profile with any newer Find a Job edits applied (empty Find a Job values never erase My Profile). */
 export function withFindJobEdits(stored: StoredProfile, record: ProfessionalProfileRecord | null): ProfileData {
   if (!record || record.updatedAt <= stored.savedAt) return stored.profile;
@@ -67,7 +79,7 @@ export function withFindJobEdits(stored: StoredProfile, record: ProfessionalProf
 export function saveMyProfile(accountKey: string, previous: ProfileData, next: ProfileData): StoredProfile {
   const changed = [...DETAIL_FIELDS, ...PREFERENCE_FIELDS].filter((f) => !same(previous[f], next[f]) && !isEmpty(next[f]));
   if (changed.length) {
-    updateProfile(accountKey, {}, (record) => {
+    updateProfile(accountKey, { savedProfile: savedProfilePrefill({ profile: next, savedAt: new Date().toISOString() }) }, (record) => {
       const details = { ...record.details } as Record<string, unknown>;
       const preferences = { ...record.preferences } as Record<string, unknown>;
       for (const f of changed) {

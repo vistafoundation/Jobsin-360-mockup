@@ -6,6 +6,7 @@ import {
   createProfileRecord,
   getLastStorageError,
   getProfileSnapshot,
+  readProfileWithPrefill,
   subscribeProfile,
   updateProfile,
 } from "../services/profileStorage";
@@ -33,10 +34,10 @@ export function useProfessionalProfile(accountKey: string, prefill: ProfilePrefi
     () => null
   );
 
-  const { fullName, email, phone, location } = prefill;
+  const { fullName, email, phone, location, savedProfile } = prefill;
   const stablePrefill = useMemo<ProfilePrefill>(
-    () => ({ fullName, email, phone, location }),
-    [fullName, email, phone, location]
+    () => ({ fullName, email, phone, location, savedProfile }),
+    [fullName, email, phone, location, savedProfile]
   );
 
   // Unsaved starting point: prefilled from the account, persisted on first edit.
@@ -45,7 +46,10 @@ export function useProfessionalProfile(accountKey: string, prefill: ProfilePrefi
     [accountKey, stablePrefill]
   );
 
-  const record: ProfessionalProfileRecord = stored ?? fresh;
+  const record: ProfessionalProfileRecord = useMemo(
+    () => readProfileWithPrefill(stored, stablePrefill) ?? fresh,
+    [stored, stablePrefill, fresh]
+  );
 
   const mutate = useCallback(
     (updater: (current: ProfessionalProfileRecord) => ProfessionalProfileRecord) =>

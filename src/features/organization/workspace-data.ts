@@ -4,7 +4,20 @@ import { companies, workspaceIdentity, readRecords, type Company, type Records, 
 
 import type { CreditEntry } from "./workspace-events";
 
-export type Course = { id: string; title: string; member: string; complete: boolean };
+export type CourseStatus = "Assigned" | "In progress" | "Completed";
+/**
+ * A course the owner assigned to an employee. `complete` is kept for older saved
+ * data, Reports and notices; `status` adds the In progress step.
+ * `courseId` points at COURSE_CATALOG (dummy courses until the content library is wired).
+ */
+export type Course = {
+  id: string; title: string; member: string; complete: boolean;
+  courseId?: number; category?: string; status?: CourseStatus;
+  assignedAt?: string; startedAt?: string; completedAt?: string; dueDate?: string;
+};
+export function courseStatus(course: Course): CourseStatus {
+  return course.complete ? "Completed" : course.status ?? "Assigned";
+}
 export type Vacancy = { id: string; title: string; branch: string; state: "Draft" | "Published" | "Paused" | "Closed"; assignee: string };
 export type Applicant = { id: string; name: string; vacancy: string; stage: string; openedBy: string[] };
 export type Thread = { id: string; name: string; member: string; messages: string[] };
@@ -32,7 +45,7 @@ export function workspaceTools(org: Company) {
   return [
     "Overview",
     ...(owner ? ["Company profile", "People", "Member requests", "Branches"] : org.role === "Manager" ? ["People"] : []),
-    "Tasks", ...(!owner ? ["Assigned learning"] : []),
+    "Tasks", "Assigned learning",
     ...(hiring ? ["Vacancies", "Applicants"] : []),
     "Work inbox", "Notifications", owner ? "Team & credits" : "Credits",
     ...(owner ? ["Reports"] : []),

@@ -43,15 +43,17 @@ export function resumeFingerprint(details: ProfessionalDetails, preferences: Job
 export function ProfessionalProfileWizard({
   api,
   onFinish,
+  highlightRequired = false,
 }: {
   api: ProfessionalProfileApi;
   /** Called after Save & Finish (Find a Job redirects to its main page). */
   onFinish?: () => void;
+  highlightRequired?: boolean;
 }) {
   const { record } = api;
   const { details, preferences, resume } = record;
 
-  const [showAllErrors, setShowAllErrors] = useState(false);
+  const [showAllErrors, setShowAllErrors] = useState(highlightRequired);
   const [generating, setGenerating] = useState(false);
   const [resumeMode, setResumeMode] = useState<"preview" | "edit">("preview");
   const [toast, setToast] = useState("");

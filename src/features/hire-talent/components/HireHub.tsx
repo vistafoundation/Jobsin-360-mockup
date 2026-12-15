@@ -9,7 +9,7 @@ import { payerAccount } from "../services/htStore";
 import { memberships, missingReadiness } from "../services/ownerAdapters";
 import { completionSummary } from "../services/profileService";
 import { isApplicantOf, openProfileAgain, SAVED_SHORTLIST_ID } from "../services/talentService";
-import { hasWatchedVideo, TEST_TARIFF } from "../services/creditService";
+import { creditLabel, hasWatchedVideo, TEST_TARIFF } from "../services/creditService";
 import type { HubTab, ReadinessItem, RepresentationMode } from "../types";
 import { ApplicantDialog, ApplicantsTab } from "./ApplicantsTab";
 import { CandidateDialog } from "./CandidateDialog";
@@ -36,7 +36,7 @@ const SECTIONS: { id: SectionId; label: string; icon: IconName; tabs: HubTab[]; 
   { id: "jobs", label: "Jobs", icon: "briefcase", tabs: ["jobs"], description: "Create, publish and manage your job vacancies." },
   { id: "people", label: "Applicants", icon: "inbox", tabs: ["applicants", "engagement", "inbox"], description: "Review applications, follow up on interests you sent, and continue conversations." },
   { id: "talent", label: "Saved talent", icon: "bookmark", tabs: ["saved"], description: "Candidates you saved, organised into shortlists. Watch their video resumes or open their profiles." },
-  { id: "recent", label: "Recently viewed", icon: "clock", tabs: ["recent"], description: "Every candidate whose video resume you played. Rewatch a video or open a profile again for 1 credit." },
+  { id: "recent", label: "Recently viewed", icon: "clock", tabs: ["recent"], description: `Candidates whose video résumé you played. Rewatch for ${creditLabel(TEST_TARIFF.videoResumeRewatch)} or open the full profile for ${creditLabel(TEST_TARIFF.profileReopen)}.` },
   { id: "credits", label: "Credits", icon: "coins", tabs: ["credits"], description: "Your recruitment balance, prices and transaction history." },
 ];
 
@@ -314,7 +314,7 @@ export function HireHub({
           }
           setSequence(seq);
           setCandidate({ id, via: "paid" });
-          toast.show(`Profile opened · ${TEST_TARIFF.profileReopen} credit deducted.`);
+          toast.show(`Profile opened · ${creditLabel(TEST_TARIFF.profileReopen)} deducted.`);
         } catch (err) {
           const code = errorCode(err);
           setOpenError({ message: errorMessage(err), toCredits: code === "PRODUCT_DISABLED" || code === "INSUFFICIENT_CREDITS" });

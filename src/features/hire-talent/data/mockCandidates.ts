@@ -16,6 +16,7 @@ import {
   type ProfessionalDetails,
   type ResumeData,
 } from "@/features/find-a-job";
+import type { PortfolioTemplate, ResumeTemplate } from "@/types/profile";
 import type { CandidatePolicy } from "../types";
 
 export interface TalentCandidate {
@@ -25,6 +26,8 @@ export interface TalentCandidate {
   details: ProfessionalDetails;
   preferences: JobPreferences;
   resume: ResumeData;
+  /** Layouts the candidate chose to share with recruiters. */
+  sharedPresentation?: { portfolio?: PortfolioTemplate; resume?: ResumeTemplate };
   professionCode: string;
   cityCode: string;
   years: number;
@@ -47,6 +50,13 @@ const OPEN: CandidatePolicy = {
   deleted: false,
 };
 
+const sharedPresentations: Record<string, NonNullable<TalentCandidate["sharedPresentation"]>> = {
+  "9100001": { portfolio: "classic", resume: "modern" },
+  "9100002": { portfolio: "roberth", resume: "classic" },
+  "9100003": { portfolio: "seb", resume: "creative" },
+  "9100012": { portfolio: "classic", resume: "minimal" },
+};
+
 function mock(
   id: string,
   facets: { profession: string; city: string; years: number; video?: boolean; languages?: string[]; active?: number },
@@ -63,6 +73,7 @@ function mock(
     details: d,
     preferences: p,
     resume: buildResume(d, p),
+    sharedPresentation: sharedPresentations[id],
     professionCode: facets.profession,
     cityCode: facets.city,
     years: facets.years,

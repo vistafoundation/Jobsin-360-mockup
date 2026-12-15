@@ -6,7 +6,8 @@ import { MemberRequests } from "./MemberRequests";
 import { HireTalentPage } from "@/features/hire-talent";
 import { InboxView } from "@/features/inbox";
 import { canReview, workspaceIdentity, type Company } from "./model";
-import { workspaceMembers, workspaceTools, type WorkspaceData } from "./workspace-data";
+import { courseStatus, workspaceMembers, workspaceTools, type Course, type WorkspaceData } from "./workspace-data";
+import { COURSE_CATALOG } from "@/lib/courses-data";
 import s from "./organization.module.css";
 
 type Props = {
@@ -24,6 +25,11 @@ export function Workspace({ org, account, data, tab, select, verify, update }: P
   const router = useRouter();
   const [text, setText] = useState("");
   const [thread, setThread] = useState("");
+  const [courseChoice, setCourseChoice] = useState(String(COURSE_CATALOG[0]?.id ?? ""));
+  const [learner, setLearner] = useState("all");
+  const [dueDate, setDueDate] = useState("");
+  const [learningFilter, setLearningFilter] = useState("");
+  const [learningNote, setLearningNote] = useState("");
   const allowed = workspaceTools(org);
   const page = allowed.includes(tab) ? tab : allowed[0];
   const workCredits = data.allocations[key] ?? 0;
@@ -36,7 +42,7 @@ export function Workspace({ org, account, data, tab, select, verify, update }: P
   const picker = <label>Team member<select required value={member} onChange={e => setMember(e.target.value)}>
     {members.map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}
   </select></label>;
-  const links = owner ? ["People", "Vacancies", "Reports"] :
+  const links = owner ? ["People", "Assigned learning", "Vacancies", "Reports"] :
     allowed.filter(item => ["Tasks", "Assigned learning", "Vacancies", "Work inbox"].includes(item));
   return <>
     <div className={s.hero}><small>{org.pending ? "Company registration" : org.role}</small><h1>{org.name}</h1><p>{org.city}</p></div>
@@ -89,11 +95,84 @@ export function Workspace({ org, account, data, tab, select, verify, update }: P
             {item.done || owner ? <span className={s.badge}>{item.done ? "Completed" : "Assigned"}</span> :
               <button className={s.secondary} onClick={() => update(current => ({ ...current, tasks: current.tasks.map(task => task.id === item.id ? { ...task, done: true } : task) }), "Task completed")}>Mark complete</button>}
           </div>)}</>}
-        {page === "Assigned learning" && <><h2>Assigned learning</h2>
-          {!learning.length && <p>No courses assigned yet.</p>}
-          {learning.map(item => <div className={s.row} key={item.id}>
-            <b>{item.title}</b><span className={s.badge}>{item.complete ? "Completed" : "Assigned"}</span>
-          </div>)}
+        {page === "Assigned learning" && owner && <><h2>Assign learning</h2>
+          <p>Assign courses to your employees and follow their progress. Courses below are sample courses until the Vistas content library is connected.</p>
+          {!members.length && <p>No employees yet. <button className={s.secondary} onClick={() => select("Member requests")}>Open member requests</button></p>}
+          {members.length > 0 && <form className={s.form} onSubmit={e => {
+            e.preventDefault();
+            const course = COURSE_CATALOG.find(item => String(item.id) === courseChoice);
+            const targets = learner === "all" ? members.map(person => person.id) : members.some(person => person.id === learner) ? [learner] : [];
+            if (!course || !targets.length) return;
+            let added = 0;
+            const saved = update(current => {
+              const now = new Date().toISOString();
+              const fresh: Course[] = targets
+                .filter(person => !current.courses.some(item => item.member === person && item.courseId === course.id))
+                .map(person => ({
+                  id: crypto.randomUUID(), title: course.title, member: person, complete: false,
+                  courseId: course.id, category: course.category, status: "Assigned", assignedAt: now,
+                  ...(dueDate ? { dueDate } : {}),
+                }));
+              added = fresh.length;
+              return fresh.length ? { ...current, courses: [...current.courses, ...fresh] } : current;
+            }, `Course assigned · ${course.title}`);
+            if (!saved) return;
+            const skipped = targets.length - added;
+            setLearningNote(added
+              ? `${course.title} assigned to ${added} employee${added === 1 ? "" : "s"}.${skipped ? ` ${skipped} already had it.` : ""}`
+              : `Everyone selected already has ${course.title}.`);
+          }}>
+            <label>Course<select required value={courseChoice} onChange={e => setCourseChoice(e.target.value)}>
+              {COURSE_CATALOG.map(item => <option key={item.id} value={item.id}>{item.title} · {item.subtitle}</option>)}
+            </select></label>
+            <label>Employee<select required value={learner} onChange={e => setLearner(e.target.value)}>
+              <option value="all">All employees ({members.length})</option>
+              {members.map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}
+            </select></label>
+            <label>Due date (optional)<input type="date" value={dueDate} min={new Date().toISOString().slice(0, 10)} onChange={e => setDueDate(e.target.value)} /></label>
+            <button className={s.primary}>Assign course</button>
+          </form>}
+          {learningNote && <p role="status">{learningNote}</p>}
+          {learning.length > 0 && <>
+            <div className={s.stats}>
+              {(["Assigned", "In progress", "Completed"] as const).map(state =>
+                <div key={state}><small>{state}</small><strong>{learning.filter(item => courseStatus(item) === state).length}</strong></div>)}
+            </div>
+            <h3>Employee progress</h3>
+            <div className={s.form}><label>Show<select value={learningFilter} onChange={e => setLearningFilter(e.target.value)}>
+              <option value="">All employees</option>
+              {members.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></label></div>
+          </>}
+          {!learning.length && members.length > 0 && <p>No courses assigned yet.</p>}
+          {learning.filter(item => !learningFilter || item.member === learningFilter).map(item => {
+            const state = courseStatus(item);
+            return <div className={s.row} key={item.id}>
+              <div><b>{item.title}</b><small>{memberName(item.member)}{item.category ? " · " + item.category : ""}
+                {item.dueDate ? " · Due " + new Date(item.dueDate + "T00:00").toLocaleDateString() : ""}
+                {item.completedAt ? " · Completed " + new Date(item.completedAt).toLocaleDateString() : item.startedAt ? " · Started " + new Date(item.startedAt).toLocaleDateString() : ""}</small></div>
+              <div className={s.buttons}><span className={s.badge}>{state}</span>
+                {state !== "Completed" && <button className={s.secondary} onClick={() =>
+                  update(current => ({ ...current, courses: current.courses.filter(course => course.id !== item.id) }), "Course unassigned · " + item.title)}>Remove</button>}
+              </div>
+            </div>;
+          })}
+        </>}
+        {page === "Assigned learning" && !owner && <><h2>Assigned learning</h2>
+          {!learning.length && <p>No courses assigned yet. Courses your organization assigns to you appear here.</p>}
+          {learning.map(item => {
+            const state = courseStatus(item);
+            return <div className={s.row} key={item.id}>
+              <div><b>{item.title}</b><small>{item.category ?? "Course"}
+                {item.dueDate ? " · Due " + new Date(item.dueDate + "T00:00").toLocaleDateString() : ""}</small></div>
+              <div className={s.buttons}><span className={s.badge}>{state}</span>
+                {state === "Assigned" && <button className={s.primary} onClick={() =>
+                  update(current => ({ ...current, courses: current.courses.map(course => course.id === item.id ? { ...course, status: "In progress", startedAt: new Date().toISOString() } : course) }), "Course started · " + item.title)}>Start course</button>}
+                {state === "In progress" && <button className={s.primary} onClick={() =>
+                  update(current => ({ ...current, courses: current.courses.map(course => course.id === item.id ? { ...course, status: "Completed", complete: true, completedAt: new Date().toISOString() } : course) }), "Course completed · " + item.title)}>Mark complete</button>}
+              </div>
+            </div>;
+          })}
         </>}
         {(page === "Vacancies" || page === "Applicants") && <>
           <h2>{page === "Vacancies" ? "Vacancies" : "Applicants"}</h2>

@@ -10,6 +10,7 @@ import { useFindJob } from "../hooks/useFindJob";
 import {
   hideJob,
   markNotInterested,
+  preflight,
   recordView,
   RecruitmentError,
   reportJob,
@@ -52,7 +53,7 @@ import { SimulatorPanel } from "./SimulatorPanel";
 interface FindJobHubProps {
   accountKey: string;
   profile: ProfessionalProfileApi;
-  onOpenWizard: (step: WizardStep) => void;
+  onOpenWizard: (step: WizardStep, fromApplication?: boolean) => void;
   /** Vacancy to reopen in apply mode after profile completion (return reference). */
   resumeVacancyId: string | null;
 }
@@ -145,10 +146,23 @@ export function FindJobHub({ accountKey, profile, onOpenWizard, resumeVacancyId 
     }));
   }
 
+  function completeProfileForJob(id: string, step: WizardStep) {
+    saveReturnRef(accountKey, id, filtersHash(state.searchFilters));
+    setDetail(null);
+    onOpenWizard(step, true);
+  }
+
   function openJob(v: Vacancy | string, startApply = false) {
     const id = typeof v === "string" ? v : v.id;
-    setDetail({ id, startApply });
     const vac = byId.get(id);
+    if (startApply && appByVacancy.get(id)?.state !== "ACTIVE") {
+      const readiness = preflight(vac, record, Date.now());
+      if (readiness.missing.length) {
+        completeProfileForJob(id, readiness.missing.some(item => item !== "textResume") ? 1 : 3);
+        return;
+      }
+    }
+    setDetail({ id, startApply });
     if (vac) commit((s) => recordView(s, vac, activeTab, Date.now()));
   }
 
@@ -417,12 +431,8 @@ export function FindJobHub({ accountKey, profile, onOpenWizard, resumeVacancyId 
             application: detailApp,
             now,
             startApplying: detail.startApply,
-            onPatchDetails: profile.patchDetails,
             onCommit: (next: CareerState) => commit(() => next),
-            onOpenResumeStep: () => {
-              saveReturnRef(accountKey, detail.id, filtersHash(state.searchFilters));
-              onOpenWizard(3);
-            },
+            onCompleteProfile: step => completeProfileForJob(detail.id, step),
             onViewApplication: viewApplication,
           }}
         />
