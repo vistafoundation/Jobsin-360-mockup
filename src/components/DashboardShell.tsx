@@ -5,8 +5,173 @@ import { PORTFOLIO_ADDONS } from "@/lib/portfolio-addons";
 import type {
   DashboardSection,
   PortfolioAddon,
+  PortfolioTemplate,
+  PortfolioTheme,
   ProfileData,
 } from "@/types/profile";
+
+interface SidebarThemeTokens {
+  asideClass: string;
+  brandAccentClass: string;
+  subtitleClass: string;
+  avatarBorderClass: string;
+  avatarBgClass: string;
+  profileLinkClass: string;
+  mutedActionClass: string;
+  sectionLabelClass: string;
+  activeNavClass: string;
+  inactiveNavClass: string;
+}
+
+function getSidebarThemeTokens(
+  addon: PortfolioAddon,
+  isDark: boolean,
+  template: PortfolioTemplate
+): SidebarThemeTokens {
+  if (addon === "teacher") {
+    return {
+      asideClass: "bg-[#0d2b24] border-r border-[#1c4b3f]",
+      brandAccentClass: "text-[#34d399]",
+      subtitleClass: "text-[#9cc5b9]",
+      avatarBorderClass: "border-[#34d399]/75",
+      avatarBgClass: "bg-[#143d33] text-[#6ee7b7]",
+      profileLinkClass: "text-[#6ee7b7]",
+      mutedActionClass: "text-[#a7d4c6]",
+      sectionLabelClass: "text-[#7fb8a6]",
+      activeNavClass: "bg-[#d1fae5] font-semibold text-[#064e3b]",
+      inactiveNavClass:
+        "bg-transparent text-[#d1ebe2] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  if (addon === "digital-marketing") {
+    return {
+      asideClass: "bg-[#2b0918] border-r border-[#5c1c39]",
+      brandAccentClass: "text-[#fb7185]",
+      subtitleClass: "text-[#e5a3b8]",
+      avatarBorderClass: "border-[#fb7185]/75",
+      avatarBgClass: "bg-[#4a122b] text-[#fda4af]",
+      profileLinkClass: "text-[#fda4af]",
+      mutedActionClass: "text-[#ebbac9]",
+      sectionLabelClass: "text-[#d48ba3]",
+      activeNavClass: "bg-[#ffe4e6] font-semibold text-[#881337]",
+      inactiveNavClass:
+        "bg-transparent text-[#f5d0db] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  if (addon === "animation") {
+    return {
+      asideClass: "bg-[#160d2e] border-r border-[#3a256e]",
+      brandAccentClass: "text-[#c4b5fd]",
+      subtitleClass: "text-[#b2a4db]",
+      avatarBorderClass: "border-[#a78bfa]/80",
+      avatarBgClass: "bg-[#26174f] text-[#ddd6fe]",
+      profileLinkClass: "text-[#c4b5fd]",
+      mutedActionClass: "text-[#c3b5eb]",
+      sectionLabelClass: "text-[#9f8dd4]",
+      activeNavClass: "bg-[#ede9fe] font-semibold text-[#4c1d95]",
+      inactiveNavClass:
+        "bg-transparent text-[#dfd7f7] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  if (addon === "hr") {
+    return {
+      asideClass: "bg-[#0f1f3d] border-r border-[#243f73]",
+      brandAccentClass: "text-[#60a5fa]",
+      subtitleClass: "text-[#9cb1cf]",
+      avatarBorderClass: "border-[#60a5fa]/75",
+      avatarBgClass: "bg-[#18315e] text-[#93c5fd]",
+      profileLinkClass: "text-[#93c5fd]",
+      mutedActionClass: "text-[#b0c4e0]",
+      sectionLabelClass: "text-[#7fa0cc]",
+      activeNavClass: "bg-[#dbeafe] font-semibold text-[#1e3a8a]",
+      inactiveNavClass:
+        "bg-transparent text-[#d4e2f7] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  if (template === "seb") {
+    return {
+      asideClass: "bg-[#11213c] border-r border-[#24375c]",
+      brandAccentClass: "text-[#ff6b7a]",
+      subtitleClass: "text-[#a9b7d0]",
+      avatarBorderClass: "border-[#990011]",
+      avatarBgClass: "bg-[#1b3157] text-[#ffb3bc]",
+      profileLinkClass: "text-[#ff8593]",
+      mutedActionClass: "text-[#b8c4da]",
+      sectionLabelClass: "text-[#8e9eba]",
+      activeNavClass: "bg-[#990011] font-semibold text-white shadow-xs",
+      inactiveNavClass:
+        "bg-transparent text-[#d5deee] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  if (template === "classic") {
+    return {
+      asideClass: "bg-[#111827] border-r border-[#1f2937]",
+      brandAccentClass: "text-[#60a5fa]",
+      subtitleClass: "text-[#9ca3af]",
+      avatarBorderClass: "border-[#3b82f6]/75",
+      avatarBgClass: "bg-[#1f2937] text-[#93c5fd]",
+      profileLinkClass: "text-[#93c5fd]",
+      mutedActionClass: "text-[#9ca3af]",
+      sectionLabelClass: "text-[#7b8494]",
+      activeNavClass: isDark
+        ? "bg-[#2563eb] font-semibold text-white shadow-xs"
+        : "bg-[#dbeafe] font-semibold text-[#1e3a8a]",
+      inactiveNavClass:
+        "bg-transparent text-[#d1d5db] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  if (template === "roberth") {
+    return {
+      asideClass: "bg-[#090c1a] border-r border-[#67abff]/20",
+      brandAccentClass: "text-[#67abff]",
+      subtitleClass: "text-[#94a3b8]",
+      avatarBorderClass: "border-[#007cff]",
+      avatarBgClass: "bg-[#0e172e] text-[#67abff]",
+      profileLinkClass: "text-[#67abff]",
+      mutedActionClass: "text-[#94a3b8]",
+      sectionLabelClass: "text-[#6d85a6]",
+      activeNavClass: "bg-[#007cff] font-semibold text-white shadow-xs",
+      inactiveNavClass:
+        "bg-transparent text-[#cbd5e1] hover:bg-[#67abff]/10 hover:text-white",
+    };
+  }
+
+  if (isDark) {
+    return {
+      asideClass: "bg-[#0d1117] border-r border-[#21262d]",
+      brandAccentClass: "text-[#67abff]",
+      subtitleClass: "text-[#8b949e]",
+      avatarBorderClass: "border-[#3c8ef7]/75",
+      avatarBgClass: "bg-[#161b22] text-[#67abff]",
+      profileLinkClass: "text-[#7cc0ff]",
+      mutedActionClass: "text-[#9ea7b3]",
+      sectionLabelClass: "text-[#7d8590]",
+      activeNavClass: "bg-[#dbeafe] font-semibold text-[#0d2240]",
+      inactiveNavClass:
+        "bg-transparent text-[#c9d1d9] hover:bg-white/10 hover:text-white",
+    };
+  }
+
+  return {
+    asideClass: "bg-[#0f2d32]",
+    brandAccentClass: "text-[#7ce1b9]",
+    subtitleClass: "text-[#9ac1ba]",
+    avatarBorderClass: "border-[#7ce1b9]/70",
+    avatarBgClass: "bg-[#1c4b50] text-[#7ce1b9]",
+    profileLinkClass: "text-[#9ed5ca]",
+    mutedActionClass: "text-[#b4d5d0]",
+    sectionLabelClass: "text-[#83aba4]",
+    activeNavClass: "bg-[#e6f7f2] font-semibold text-[#103438]",
+    inactiveNavClass:
+      "bg-transparent text-[#d3e6e2] hover:bg-white/10 hover:text-white",
+  };
+}
 
 interface DashboardShellProps {
   activeSection: DashboardSection;
@@ -15,6 +180,8 @@ interface DashboardShellProps {
   credits: number;
   profileVisibility?: "Private" | "Public";
   portfolioAddon?: PortfolioAddon;
+  portfolioTemplate?: PortfolioTemplate;
+  portfolioTheme?: PortfolioTheme;
   onProfileVisibilityChange?: (visibility: "Private" | "Public") => void;
   onPortfolioAddonChange?: (addon: PortfolioAddon) => void;
   onSearchChange: (q: string) => void;
@@ -31,6 +198,8 @@ export function DashboardShell({
   credits,
   profileVisibility = "Private",
   portfolioAddon = "default",
+  portfolioTemplate = "lukas",
+  portfolioTheme = "dark",
   onProfileVisibilityChange,
   onPortfolioAddonChange,
   onSearchChange,
@@ -43,6 +212,12 @@ export function DashboardShell({
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
 
+  const sidebarTheme = getSidebarThemeTokens(
+    portfolioAddon,
+    portfolioTheme === "dark",
+    portfolioTemplate
+  );
+
   const initials = (profile.fullName || "User")
     .trim()
     .split(/\s+/)
@@ -54,9 +229,7 @@ export function DashboardShell({
   function navBtnClass(section: DashboardSection) {
     const isActive = activeSection === section;
     return `flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm transition-colors ${
-      isActive
-        ? "bg-[#e6f7f2] font-semibold text-[#103438]"
-        : "bg-transparent text-[#d3e6e2] hover:bg-white/10 hover:text-white"
+      isActive ? sidebarTheme.activeNavClass : sidebarTheme.inactiveNavClass
     }`;
   }
 
@@ -68,9 +241,9 @@ export function DashboardShell({
 
   return (
     <div className="min-h-screen bg-[#eef3f2] text-[#183638] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      {/* Persistent Left Sidebar (matches Image 1 & Image 2) */}
+      {/* Persistent Left Sidebar (matches active portfolio template/theme/domain) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col justify-between overflow-y-auto bg-[#0f2d32] px-4 py-5 text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col justify-between overflow-y-auto px-4 py-5 text-white transition-all duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarTheme.asideClass} ${
           mobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
@@ -79,16 +252,17 @@ export function DashboardShell({
           <div className="flex items-center justify-between px-1">
             <div>
               <div className="text-[22px] font-extrabold tracking-tight">
-                JOBSIN<span className="text-[#7ce1b9]">-360°</span>
+                JOBSIN
+                <span className={sidebarTheme.brandAccentClass}>-360°</span>
               </div>
-              <div className="text-[11px] text-[#9ac1ba]">
+              <div className={`text-[11px] ${sidebarTheme.subtitleClass}`}>
                 Learn | Grow | Connect
               </div>
             </div>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg p-1 text-[#b4d5d0] hover:bg-white/10 lg:hidden"
+              className={`rounded-lg p-1 hover:bg-white/10 lg:hidden ${sidebarTheme.mutedActionClass}`}
               aria-label="Close navigation"
             >
               ✕
@@ -111,10 +285,12 @@ export function DashboardShell({
                 <img
                   src={profile.photoDataUrl}
                   alt={profile.fullName || "User avatar"}
-                  className="h-11 w-11 shrink-0 rounded-full border-2 border-[#7ce1b9]/70 object-cover"
+                  className={`h-11 w-11 shrink-0 rounded-full border-2 object-cover ${sidebarTheme.avatarBorderClass}`}
                 />
               ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#7ce1b9]/70 bg-[#1c4b50] text-sm font-bold text-[#7ce1b9]">
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${sidebarTheme.avatarBorderClass} ${sidebarTheme.avatarBgClass}`}
+                >
                   {initials || "U"}
                 </div>
               )}
@@ -122,11 +298,15 @@ export function DashboardShell({
                 <div className="truncate text-sm font-bold text-white">
                   {profile.fullName || "Complete Profile"}
                 </div>
-                <div className="text-xs text-[#9ed5ca]">Your Profile ⌄</div>
+                <div className={`text-xs ${sidebarTheme.profileLinkClass}`}>
+                  Your Profile ⌄
+                </div>
               </div>
             </button>
 
-            <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-xs text-[#b4d5d0]">
+            <div
+              className={`mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-xs ${sidebarTheme.mutedActionClass}`}
+            >
               <button
                 type="button"
                 onClick={() => handleNavClick("settings")}
@@ -161,7 +341,9 @@ export function DashboardShell({
 
           {/* PERSONAL SPACE */}
           <div className="mt-5">
-            <div className="mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] text-[#83aba4]">
+            <div
+              className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}
+            >
               PERSONAL SPACE
             </div>
             <div className="space-y-0.5">
@@ -210,7 +392,9 @@ export function DashboardShell({
 
           {/* PROFESSIONAL SPACE */}
           <div className="mt-5">
-            <div className="mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] text-[#83aba4]">
+            <div
+              className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}
+            >
               PROFESSIONAL SPACE
             </div>
             <button
@@ -227,7 +411,9 @@ export function DashboardShell({
 
           {/* MY SPACE */}
           <div className="mt-5">
-            <div className="mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] text-[#83aba4]">
+            <div
+              className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}
+            >
               MY SPACE
             </div>
             <div className="space-y-0.5">

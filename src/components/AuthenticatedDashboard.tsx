@@ -67,6 +67,8 @@ export function AuthenticatedDashboard({
       credits={credits}
       profileVisibility={profileVisibility}
       portfolioAddon={portfolioAddon}
+      portfolioTemplate={portfolioTemplate}
+      portfolioTheme={portfolioTheme}
       onProfileVisibilityChange={setProfileVisibility}
       onPortfolioAddonChange={setPortfolioAddon}
       onSearchChange={setSearchQuery}
