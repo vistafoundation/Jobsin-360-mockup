@@ -178,6 +178,7 @@ interface DashboardShellProps {
   profile: ProfileData;
   searchQuery: string;
   credits: number;
+  creditLabel: string;
   profileVisibility?: "Private" | "Public";
   portfolioAddon?: PortfolioAddon;
   portfolioTemplate?: PortfolioTemplate;
@@ -186,8 +187,11 @@ interface DashboardShellProps {
   onPortfolioAddonChange?: (addon: PortfolioAddon) => void;
   onSearchChange: (q: string) => void;
   onSelectSection: (section: DashboardSection) => void;
-  onBuyCredits: () => void;
+  onManageCredits: () => void;
   onSignOut: () => void;
+  organizationMenu: (close: () => void) => React.ReactNode;
+  workspace?: { name: string; menu: (close: () => void) => React.ReactNode };
+  unreadNotifications: number;
   children: React.ReactNode;
 }
 
@@ -196,6 +200,7 @@ export function DashboardShell({
   profile,
   searchQuery,
   credits,
+  creditLabel,
   profileVisibility = "Private",
   portfolioAddon = "default",
   portfolioTemplate = "lukas",
@@ -204,9 +209,9 @@ export function DashboardShell({
   onPortfolioAddonChange,
   onSearchChange,
   onSelectSection,
-  onBuyCredits,
+  onManageCredits,
   onSignOut,
-  children,
+  organizationMenu, workspace, unreadNotifications, children,
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -269,6 +274,7 @@ export function DashboardShell({
             </button>
           </div>
 
+          {workspace ? workspace.menu(() => setMobileMenuOpen(false)) : <>
           {/* Top User Card — clicking "Your Profile" opens Profile Updation (Image 2) */}
           <div className="mt-5 rounded-2xl border border-white/15 bg-white/5 p-3">
             <button
@@ -407,6 +413,7 @@ export function DashboardShell({
                 <span>My Organization</span>
               </span>
             </button>
+            {organizationMenu(() => setMobileMenuOpen(false))}
           </div>
 
           {/* MY SPACE */}
@@ -424,7 +431,7 @@ export function DashboardShell({
               >
                 <span className="flex items-center gap-2.5">
                   <span aria-hidden="true"></span>
-                  <span>Notifications</span>
+                  <span>Notifications{unreadNotifications > 0 ? " (" + unreadNotifications + ")" : ""}</span>
                 </span>
               </button>
               <button
@@ -439,10 +446,11 @@ export function DashboardShell({
               </button>
             </div>
           </div>
+          </>}
         </div>
 
         {/* Bottom Help & Support */}
-        <div className="mt-6 border-t border-white/10 pt-3">
+        {!workspace && <div className="mt-6 border-t border-white/10 pt-3">
           <button
             type="button"
             onClick={() => handleNavClick("help-support")}
@@ -453,7 +461,7 @@ export function DashboardShell({
               <span>Help &amp; Support</span>
             </span>
           </button>
-        </div>
+        </div>}
       </aside>
 
       {/* Mobile Sidebar Backdrop */}
@@ -478,7 +486,7 @@ export function DashboardShell({
               ☰
             </button>
 
-            <div className="relative min-w-0 flex-1 md:max-w-md">
+            {workspace ? <strong>{workspace.name}</strong> : <div className="relative min-w-0 flex-1 md:max-w-md">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#657d7b]">
                 🔍
               </span>
@@ -489,11 +497,12 @@ export function DashboardShell({
                 placeholder="Search jobs, courses, candidates..."
                 className="w-full min-w-0 rounded-[10px] border border-[#dce6e3] bg-[#f7faf9] py-2 pl-9 pr-3 text-sm text-[#183638] placeholder:text-[#78908d] focus:border-[#176b5b] focus:bg-white focus:outline-none"
               />
-            </div>
+            </div>}
           </div>
 
-          {/* Row 2 on Mobile / Right Side on Desktop: Visibility + Credits + Buy Credits + Notifications + Avatar */}
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:shrink-0 md:justify-end md:gap-2.5">
+          {/* Row 2 on Mobile / Right Side on Desktop: Credits + Manage credits + Notifications + Avatar */}
+          {!workspace && <div className="flex w-full items-center justify-between gap-2 md:w-auto md:shrink-0 md:justify-end md:gap-2.5">
+          
             <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
               {onProfileVisibilityChange &&
                 (activeSection === "my-profile" ||
@@ -533,15 +542,16 @@ export function DashboardShell({
 
               <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#f0dfa6] bg-[#fef7dc] px-2.5 py-1.5 text-[11px] font-bold text-[#6c4f00] sm:px-3 sm:text-sm">
                 <span aria-hidden="true">🪙</span>
-                <span>Credits: {credits}</span>
+                <span>{creditLabel}: {credits}</span>
               </div>
 
               <button
                 type="button"
-                onClick={onBuyCredits}
+                onClick={onManageCredits}
+                aria-label="Manage recruitment credits"
                 className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg bg-[#176b5b] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#115447] sm:px-3 sm:text-sm"
               >
-                + Buy Credits
+                Manage<span className="hidden sm:inline"> credits</span>
               </button>
             </div>
 
@@ -553,7 +563,7 @@ export function DashboardShell({
                 aria-label="Notifications"
               >
                 🔔
-                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#e13b3b]" />
+                {unreadNotifications > 0 && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#e13b3b]" />}
               </button>
 
               {/* Top-right Avatar Dropdown */}
@@ -686,7 +696,7 @@ export function DashboardShell({
               )}
               </div>
             </div>
-          </div>
+          </div>}
         </header>
 
         <div className="flex-1">{children}</div>

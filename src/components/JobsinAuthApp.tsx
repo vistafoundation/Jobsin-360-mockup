@@ -1,5 +1,6 @@
 "use client";
 
+import { redirect } from "next/navigation";
 import { AuthenticatedDashboard } from "@/components/AuthenticatedDashboard";
 import { AuthShell } from "@/components/AuthShell";
 import {
@@ -20,7 +21,6 @@ import {
   OrgStep2View,
   OrgStep3View,
   ProfileSetupView,
-  WorkspacePreview,
 } from "@/components/OnboardingAndPreview";
 import { SignupView } from "@/components/SignupView";
 import {
@@ -51,7 +51,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 const emptySubscribe = () => () => {};
 
-export function JobsinAuthApp() {
+export function JobsinAuthApp({ returnToIndividual = false, initialOrganization, initialPanel, initialTab }: { returnToIndividual?: boolean; initialOrganization?: string; initialPanel?: string; initialTab?: string }) {
   const [step, setStep] = useState<AuthStep>("login");
   const historyRef = useRef<AuthStep[]>([]);
   const [authIntent, setAuthIntent] = useState<AuthIntent>("login");
@@ -426,41 +426,25 @@ export function JobsinAuthApp() {
   }
 
   // Full workspace views
-  if (step === "home") {
+  const returningAccount = returnToIndividual && step === "login" ? activeSessionAccount : null;
+  if (step === "home" || returningAccount) {
     return (
       <AuthenticatedDashboard
-        account={account}
-        onBackToLogin={() => openAuth("login")}
-        onSignOut={reset}
+        initialOrganization={initialOrganization}
+        initialPanel={initialPanel}
+        initialTab={initialTab}
+        account={returningAccount ?? account}
+        onBackToLogin={() => returningAccount ? window.location.assign("/") : openAuth("login")}
+        onSignOut={() => {
+          reset();
+          if (initialOrganization) window.location.replace("/");
+        }}
       />
     );
   }
 
   if (step === "orgworkspace") {
-    return (
-      <WorkspacePreview
-        mode={step}
-        account={account}
-        onSwitchPersonal={() => {
-          const base = account.previewOrganization
-            ? getActiveSessionAccount() || account
-            : account;
-          go("home", { ...base, previewOrganization: false });
-        }}
-        onSwitchOrg={(idx) => {
-          const target = account.orgs?.[idx];
-          if (!target) return;
-          go("orgworkspace", {
-            ...account,
-            activeOrg: idx,
-            ...target,
-          });
-        }}
-        onNewOrg={startNewOrg}
-        onReturnLogin={() => openAuth("login")}
-        onSignOut={reset}
-      />
-    );
+    redirect(account.previewOrganization || account.activeOrg == null ? "/organization" : "/organization/registered-" + account.activeOrg);
   }
 
   const shellMeta: Record<
