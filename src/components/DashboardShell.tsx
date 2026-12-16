@@ -245,8 +245,6 @@ export function DashboardShell({
               >
                 <span className="flex items-center gap-2.5">
                   <span aria-hidden="true"></span>
-                  <span>Notifications</span>
-                  <span aria-hidden="true">🔔</span>
                   <span>Notifications{unreadNotifications > 0 ? " (" + unreadNotifications + ")" : ""}</span>
                 </span>
               </button>
