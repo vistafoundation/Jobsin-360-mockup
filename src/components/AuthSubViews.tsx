@@ -1,66 +1,64 @@
 "use client";
 
-import { AppleIcon } from "@/components/Icons";
-import { PhoneInput } from "@/components/PhoneInput";
 import {
-  DEMO_MOBILE_NUMBER,
   DEMO_OTP_CODE,
   DEMO_PASSWORD,
-  LIMIT_DEMO_NUMBER,
+  DEMO_VISTA_USER_ID,
 } from "@/lib/demo-auth";
-import type { CountryCode } from "@/types/auth";
 import { useState } from "react";
 
-export function MobilePasswordView({
-  country,
-  mobile,
-  onCountryChange,
-  onMobileChange,
+export function VistaIdPasswordView({
   onSubmit,
   onBack,
 }: {
-  country: CountryCode;
-  mobile: string;
-  onCountryChange: (country: CountryCode) => void;
-  onMobileChange: (mobile: string) => void;
-  onSubmit: (password: string) => void;
+  onSubmit: (vistaUserId: string, password: string) => void;
   onBack: () => void;
 }) {
+  const [vistaUserId, setVistaUserId] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldsReady, setFieldsReady] = useState(false);
 
   return (
     <form
       className="mx-auto max-w-[420px]"
+      autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit(password);
+        onSubmit(vistaUserId, password);
       }}
     >
       <label
-        htmlFor="mobileSignInNumber"
+        htmlFor="vistaUserId"
         className="mb-[5px] mt-[14px] block font-semibold text-[#183638]"
       >
-        Mobile number
+        Vista&apos;s User ID
       </label>
-      <PhoneInput
-        id="mobileSignInNumber"
-        country={country}
-        mobile={mobile}
-        onCountryChange={onCountryChange}
-        onMobileChange={onMobileChange}
+      <input
+        id="vistaUserId"
+        name="vista_uid_entry"
+        type="text"
+        autoComplete="off"
+        readOnly={!fieldsReady}
+        onFocus={() => setFieldsReady(true)}
+        placeholder="Enter your Vista's User ID"
+        value={vistaUserId}
+        onChange={(e) => setVistaUserId(e.target.value)}
+        className="w-full rounded-[9px] border border-[#cbdad7] bg-white p-3 text-[#183638] focus:border-[#176b5b] focus:outline-none"
       />
 
       <label
-        htmlFor="mobileSignInPassword"
+        htmlFor="vistaSignInPassword"
         className="mb-[5px] mt-[14px] block font-semibold text-[#183638]"
       >
         Password
       </label>
       <input
-        id="mobileSignInPassword"
-        name="password"
+        id="vistaSignInPassword"
+        name="vista_pwd_entry"
         type="password"
-        autoComplete="current-password"
+        autoComplete="new-password"
+        readOnly={!fieldsReady}
+        onFocus={() => setFieldsReady(true)}
         placeholder="Enter your password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
@@ -84,9 +82,8 @@ export function MobilePasswordView({
 
       <p className="mt-2">
         <small className="block leading-[1.6] text-[#657d7b]">
-          Demo account · +91 {DEMO_MOBILE_NUMBER} · Password <b>{DEMO_PASSWORD}</b>
-          <br />
-          Session-limit demo · +91 {LIMIT_DEMO_NUMBER} · same password
+          Demo account · User ID <b>{DEMO_VISTA_USER_ID}</b> · Password{" "}
+          <b>{DEMO_PASSWORD}</b>
         </small>
       </p>
     </form>
@@ -320,11 +317,10 @@ export function EmailAuthView({
 }
 
 export function SocialAuthView({
-  provider,
   onSelectAccount,
   onCancel,
 }: {
-  provider: "google" | "apple";
+  provider: "google";
   onSelectAccount: () => void;
   onCancel: () => void;
 }) {
@@ -335,17 +331,8 @@ export function SocialAuthView({
         onClick={onSelectAccount}
         className="my-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#cbdad7] bg-white px-[18px] py-[13px] text-[#183638] transition-colors hover:border-[#176b5b]"
       >
-        {provider === "google" ? (
-          <>
-            <b className="text-[20px] leading-none text-[#4285f4]">G</b>
-            <span>Demo User · demo@example.com</span>
-          </>
-        ) : (
-          <>
-            <AppleIcon className="h-[19px] w-[19px]" />
-            <span>Apple Demo User · apple-demo@example.com</span>
-          </>
-        )}
+        <b className="text-[20px] leading-none text-[#4285f4]">G</b>
+        <span>Demo User · demo@example.com</span>
       </button>
 
       <button
@@ -358,9 +345,7 @@ export function SocialAuthView({
 
       <p className="mt-2">
         <small className="block leading-[1.6] text-[#657d7b]">
-          {provider === "google"
-            ? "No Google account is accessed."
-            : "No Apple account is accessed."}
+          No Google account is accessed.
         </small>
       </p>
     </div>

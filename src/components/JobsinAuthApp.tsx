@@ -6,12 +6,12 @@ import { AuthShell } from "@/components/AuthShell";
 import {
   EmailAuthView,
   EmailEntryView,
-  MobilePasswordView,
   OtpVerifyView,
   RecoverDoneView,
   RecoverPasswordView,
   SessionLimitView,
   SocialAuthView,
+  VistaIdPasswordView,
 } from "@/components/AuthSubViews";
 import { ExploreDialog } from "@/components/ExploreDialog";
 import { LoginView } from "@/components/LoginView";
@@ -225,7 +225,7 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
   }
 
   function finishAuth(
-    method: "mobile" | "email" | "google" | "apple",
+    method: "mobile" | "email" | "google" | "vista",
     overrideEmail?: string,
     overrideName?: string
   ) {
@@ -289,22 +289,21 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
     go("mobileotp", { ...account, mobile: normalized });
   }
 
-  function handleMobilePasswordSubmit(password: string) {
-    const normalized = mobile.replace(/\s/g, "");
-    if (!isValidMobile(normalized)) {
-      setError("Enter a valid mobile number.");
+  function handleVistaIdPasswordSubmit(vistaUserId: string, password: string) {
+    const trimmedId = vistaUserId.trim();
+    if (!trimmedId) {
+      setError("Enter your Vista's User ID.");
       return;
     }
-    const key = `mobile:${country}${normalized}`;
+    const key = keyForMethod("vista", country, mobile, trimmedId);
     const existing = getAccountByKey(key);
     if (password !== DEMO_PASSWORD || !existing || existing.otpOnly) {
       setError(
-        "Mobile number or password is incorrect. Try the demo credentials below."
+        "Vista's User ID or password is incorrect. Try the demo credentials below."
       );
       return;
     }
-    setAccount((prev) => ({ ...prev, mobile: normalized }));
-    finishAuth("mobile");
+    finishAuth("vista", trimmedId);
   }
 
   function handleVerifyOtp(method: "mobile" | "email") {
@@ -471,9 +470,9 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
       subtitle:
         "Choose one of your active sessions to end before logging in on this device.",
     },
-    mobilepassword: {
-      title: "Sign in with mobile number and password",
-      subtitle: "Use your mobile number and password to continue.",
+    vistaid: {
+      title: "Sign in with Vista's User ID",
+      subtitle: "Use your Vista's User ID and password to continue.",
     },
     mobileotp: {
       title: "Enter your OTP",
@@ -482,10 +481,6 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
     google: {
       title: "Continue with Google",
       subtitle: "Simulated Google account selection.",
-    },
-    apple: {
-      title: "Continue with Apple",
-      subtitle: "Simulated Apple account selection.",
     },
     emailauth: {
       title: "Continue with email",
@@ -571,13 +566,9 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
           />
         )}
 
-        {step === "mobilepassword" && (
-          <MobilePasswordView
-            country={country}
-            mobile={mobile}
-            onCountryChange={(c) => updateAccount({ country: c })}
-            onMobileChange={(m) => updateAccount({ mobile: m })}
-            onSubmit={handleMobilePasswordSubmit}
+        {step === "vistaid" && (
+          <VistaIdPasswordView
+            onSubmit={handleVistaIdPasswordSubmit}
             onBack={back}
           />
         )}
@@ -631,16 +622,6 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
             provider="google"
             onSelectAccount={() =>
               finishAuth("google", "demo@example.com", "Demo User")
-            }
-            onCancel={back}
-          />
-        )}
-
-        {step === "apple" && (
-          <SocialAuthView
-            provider="apple"
-            onSelectAccount={() =>
-              finishAuth("apple", "apple-demo@example.com", "Apple Demo User")
             }
             onCancel={back}
           />

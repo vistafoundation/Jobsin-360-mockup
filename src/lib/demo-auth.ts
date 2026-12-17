@@ -6,6 +6,7 @@ import type {
 } from "@/types/auth";
 
 export const DEMO_MOBILE_NUMBER = "9000000000";
+export const DEMO_VISTA_USER_ID = "vista_demo";
 export const DEMO_PASSWORD = "Demo1234";
 export const LIMIT_DEMO_NUMBER = "9000000001";
 export const DEMO_OTP_CODE = "123456";
@@ -42,10 +43,13 @@ export const SAMPLE_ACCOUNTS: Record<string, DemoAccount> = {
     email: "demo@example.com",
     orgs: [],
   },
-  "email:apple-demo@example.com": {
-    name: "Apple Demo User",
-    email: "apple-demo@example.com",
-    orgs: [],
+  [`vista:${DEMO_VISTA_USER_ID}`]: {
+    name: "Vista Demo User",
+    headline: "Founder",
+    location: "Bengaluru",
+    activeOrg: 0,
+    orgs: [DEMO_ORG],
+    ...DEMO_ORG,
   },
 };
 
@@ -64,15 +68,18 @@ export function isValidMobile(mobile: string): boolean {
 }
 
 export function keyForMethod(
-  method: "mobile" | "email" | "google" | "apple",
+  method: "mobile" | "email" | "google" | "vista",
   country: CountryCode,
   mobile: string,
-  email: string
+  identifier: string
 ): string {
   if (method === "mobile") {
     return `mobile:${country || "+91"}${mobile.replace(/\s/g, "")}`;
   }
-  return `email:${email.trim().toLowerCase()}`;
+  if (method === "vista") {
+    return `vista:${identifier.trim().toLowerCase()}`;
+  }
+  return `email:${identifier.trim().toLowerCase()}`;
 }
 
 export function getSavedAccounts(): Record<string, DemoAccount> {
