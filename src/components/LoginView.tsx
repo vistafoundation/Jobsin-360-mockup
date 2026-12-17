@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { AppleIcon } from "@/components/Icons";
 import { PhoneInput } from "@/components/PhoneInput";
 import type {
   AuthStep,
@@ -86,7 +85,7 @@ export function LoginView({
 
       {/* Two-Column Login Methods */}
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-[18px]">
-        {/* Mobile OTP & Mobile+Password */}
+        {/* Mobile OTP & Vista's User ID + Password */}
         <div>
           <label
             htmlFor="welcomeMobile"
@@ -113,14 +112,14 @@ export function LoginView({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate("mobilepassword")}
+            onClick={() => onNavigate("vistaid")}
             className="mt-2 block min-h-[44px] w-full cursor-pointer rounded-[10px] border border-[#cbdad7] bg-white px-3 py-[9px] text-[#183638] transition-colors hover:border-[#176b5b]"
           >
-            Mobile Number + Password
+            Vista&apos;s User ID + Password
           </button>
         </div>
 
-        {/* Social & Email Options */}
+        {/* Google & Email Options */}
         <div className="border-t border-[#dce6e3] pt-2.5 lg:border-s lg:border-t-0 lg:ps-[18px] lg:pt-0">
           <span className="mb-1.5 block font-semibold text-[#183638]">
             Other login options
@@ -128,18 +127,10 @@ export function LoginView({
           <button
             type="button"
             onClick={() => onNavigate("google")}
-            className="mt-0 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#cbdad7] bg-white px-3 py-[9px] text-[#183638] transition-colors hover:border-[#176b5b]"
+            className="mt-2 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#cbdad7] bg-white px-3 py-[9px] text-[#183638] transition-colors hover:border-[#176b5b] lg:mt-9"
           >
             <b className="text-[20px] leading-none text-[#4285f4]">G</b>
             <span>Continue with Google</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("apple")}
-            className="mt-2 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[10px] border border-[#cbdad7] bg-white px-3 py-[9px] text-[#183638] transition-colors hover:border-[#176b5b]"
-          >
-            <AppleIcon className="mr-2 h-[19px] w-[19px]" />
-            <span>Continue with Apple</span>
           </button>
           <button
             type="button"
