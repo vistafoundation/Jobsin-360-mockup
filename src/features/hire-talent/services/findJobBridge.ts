@@ -138,6 +138,7 @@ function candidateFrom(seekerKey: string, app: SeekerApplication, codes: { profe
     professionCode: codes.profession,
     cityCode: codes.city,
     years: Number(experience.match(/\d+/)?.[0] ?? 0),
+    videos: [],
     hasVideo: false,
     languages: [],
     lastActiveDays: 0,

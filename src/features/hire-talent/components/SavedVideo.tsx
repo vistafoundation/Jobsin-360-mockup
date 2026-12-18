@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import type { TalentCandidate } from "../data/mockCandidates";
-import { hasWatchedVideo, TEST_TARIFF } from "../services/creditService";
-import { payerAccount } from "../services/htStore";
+import { REWATCH_WINDOW_DAYS, TEST_TARIFF, viewPrice } from "../services/creditService";
 import type { Hub } from "./hubContext";
 import { Dialog } from "./ui";
 import { ResumePlayer } from "./VideoResumesTab";
@@ -16,8 +15,9 @@ export function VideoThumb({ hub, candidate, size = "md" }: { hub: Hub; candidat
   const [open, setOpen] = useState(false);
   const src = candidate.videoResume?.src;
   if (!src) return null;
-  const watched = hasWatchedVideo(payerAccount(hub.api.state, hub.scope.payerId), candidate.id);
-  const cost = watched ? TEST_TARIFF.videoResumeRewatch : TEST_TARIFF.videoResumeView;
+  const price = viewPrice(hub.api.state, hub.scope.payerId, candidate.id);
+  const watched = !price.firstView;
+  const cost = price.units;
   const label = `${watched ? "Rewatch" : "Watch"} ${candidate.details.fullName}’s video resume · ${cost} credit${cost === 1 ? "" : "s"}`;
   const box = size === "sm" ? "h-16 w-10" : "h-20 w-12";
 
@@ -59,7 +59,7 @@ function VideoResumeDialog({ hub, candidate, onClose }: { hub: Hub; candidate: T
         <ResumePlayer hub={scoped} candidate={candidate} paused={false} />
       </div>
       <p className="mt-3 text-center text-xs text-[#657d7b]">
-        First watch {TEST_TARIFF.videoResumeView} credits · rewatch {TEST_TARIFF.videoResumeRewatch} credit · charged when the video starts
+        First watch {TEST_TARIFF.videoResumeView} credits · rewatch {TEST_TARIFF.videoResumeRewatch} credit for {REWATCH_WINDOW_DAYS} days, then {TEST_TARIFF.videoResumeView} · charged when the video starts
       </p>
     </Dialog>
   );

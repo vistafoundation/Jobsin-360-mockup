@@ -85,6 +85,10 @@ export interface CompletionItem {
   label: string;
   step: 1 | 2;
   done: boolean;
+  /** What was entered, for the preview tile. */
+  value?: string;
+  /** Why it matters, shown while missing. */
+  hint: string;
 }
 
 /** Applicable required items — computed from current values, never hard-coded. */
@@ -94,16 +98,39 @@ export function completionItems(accountKey: string, state: HireTalentState, fact
   const r = state.profile.requirements;
   const re = validateRequirements(accountKey, r);
   const items: CompletionItem[] = [
-    { id: "fullName", label: "Full name", step: 1, done: !pe.fullName },
-    { id: "location", label: "PIN code or location", step: 1, done: !pe.location },
-    { id: "designation", label: "Current designation / role", step: 1, done: !pe.designation },
-    { id: "age", label: "18+ confirmation", step: 1, done: !pe.isAdultConfirmed },
-    { id: "hiringFor", label: "Who you are hiring for", step: 2, done: !re.hiringFor },
+    { id: "fullName", label: "Full name", step: 1, done: !pe.fullName, value: d.fullName.trim(), hint: "Candidates see who is reaching out." },
+    { id: "location", label: "PIN code or location", step: 1, done: !pe.location, value: d.location.trim(), hint: "Suggests talent near you." },
+    { id: "designation", label: "Designation / role", step: 1, done: !pe.designation, value: d.designation.trim(), hint: "Builds trust with candidates." },
+    { id: "age", label: "Age confirmation (18+)", step: 1, done: !pe.isAdultConfirmed, value: "Confirmed 18+", hint: "Required to contact candidates." },
+    {
+      id: "hiringFor",
+      label: "Hiring for",
+      step: 2,
+      done: !re.hiringFor,
+      value: r.hiringFor === "COMPANY" ? "A company" : r.hiringFor === "INDEPENDENT" ? "Myself / independent" : "",
+      hint: "Tailors posts and suggestions.",
+    },
   ];
   if (r.hiringFor === "COMPANY") {
-    items.push({ id: "companyMode", label: "Company hiring mode", step: 2, done: !re.companyMode });
-    if (r.companyMode === "OFFICIAL") items.push({ id: "org", label: "Organization", step: 2, done: !re.organizationContextId });
-    if (r.companyMode === "SELF_SERVICE") items.push({ id: "company", label: "Hiring company name", step: 2, done: !re.hiringCompanyName });
+    items.push({
+      id: "companyMode",
+      label: "Hiring mode",
+      step: 2,
+      done: !re.companyMode,
+      value: r.companyMode === "OFFICIAL" ? "Official organization" : r.companyMode === "SELF_SERVICE" ? "Self-service" : "",
+      hint: "Official or on your own.",
+    });
+    if (r.companyMode === "OFFICIAL")
+      items.push({
+        id: "org",
+        label: "Organization",
+        step: 2,
+        done: !re.organizationContextId,
+        value: memberships(accountKey).find((x) => x.contextId === r.organizationContextId)?.organizationName ?? "",
+        hint: "Posts go out under your organization.",
+      });
+    if (r.companyMode === "SELF_SERVICE")
+      items.push({ id: "company", label: "Hiring company", step: 2, done: !re.hiringCompanyName, value: r.hiringCompanyName.trim(), hint: "Shown on your job posts." });
   }
   return items;
 }

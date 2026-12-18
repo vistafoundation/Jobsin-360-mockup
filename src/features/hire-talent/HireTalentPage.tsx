@@ -9,6 +9,9 @@ import { selectContext } from "./services/contextService";
 import { orgContextId } from "./services/htStore";
 import type { HubTab } from "./types";
 import { Spinner, Toast, useToast } from "./components/ui";
+import { WelcomeSplash } from "@/components/WelcomeSplash";
+import { grantWelcomeBonus, WELCOME_BONUS_UNITS } from "./services/creditService";
+import { PERSONAL_CONTEXT_ID } from "./services/contextService";
 
 export interface HireTalentPageProps {
   /** The signed-in user's account key (all Hire Talent data is scoped to it). */
@@ -38,6 +41,15 @@ export function HireTalentPage({ accountKey, onOpenFindJob, organizationWorkspac
   const { ready, commit, facts } = api;
   const activeId = ready ? api.state.active?.contextId : undefined;
   const openedTab = useRef(false);
+  const [welcome, setWelcome] = useState(false);
+
+  // First visit ever → credit the one-time welcome bonus to the personal wallet, then celebrate it.
+  const needsBonus = ready && !api.state.welcomeBonusAt;
+  useEffect(() => {
+    if (!needsBonus) return;
+    commit((s) => grantWelcomeBonus(s, PERSONAL_CONTEXT_ID));
+    setWelcome(true);
+  }, [needsBonus, commit]);
 
   // Organization workspace → select that organization's hiring context (and the requested tab once).
   useEffect(() => {
@@ -80,12 +92,33 @@ export function HireTalentPage({ accountKey, onOpenFindJob, organizationWorkspac
     }
   }
 
+  const firstName = facts.fullName.trim().split(/\s+/)[0] || "there";
+  const splash = welcome && (
+    <WelcomeSplash
+      variant="credits"
+      eyebrow="Welcome to Hire Talent"
+      greeting={`Hi ${firstName},`}
+      headline="here's a head start on hiring."
+      count={WELCOME_BONUS_UNITS}
+      countLabel="free credits, already in your wallet"
+      stats={[
+        { value: "2", label: "Video view" },
+        { value: "5", label: "Interest" },
+        { value: "20", label: "Unlock contact" },
+      ]}
+      cta="Start hiring"
+      onClose={() => setWelcome(false)}
+    />
+  );
+
   const profile = api.state.profile;
   const openingCredits = api.state.lastTab === "credits" && Boolean(api.scope);
   const showSetup = editing || (!lockedContextId && !openingCredits && profile.status !== "COMPLETED" && !profile.setupSkippedAt);
 
   if (showSetup) {
     return (
+      <>
+      {splash}
       <HiringProfileSetup
         api={api}
         accountKey={accountKey}
@@ -100,11 +133,13 @@ export function HireTalentPage({ accountKey, onOpenFindJob, organizationWorkspac
           setEditing(false);
         }}
       />
+      </>
     );
   }
 
   return (
     <>
+      {splash}
       <Toast message={toast.message} />
       <HireHub
         api={api}

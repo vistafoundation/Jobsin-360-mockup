@@ -9,7 +9,7 @@ import { HireError } from "./errors";
 import { htNow, nextId, payerAccount, scopedData, withScoped } from "./htStore";
 import { normalizeCompany } from "./ownerAdapters";
 import type { AuthorizedScope } from "./contextService";
-import { charge, hasEntitlement, hasWatchedVideo, quoteFixed, type ChargeResult } from "./creditService";
+import { charge, hasEntitlement, quoteFixed, viewPrice, type ChargeResult } from "./creditService";
 import type { CandidatePolicy, ContextData, HireTalentState, SentInvitation, Shortlist, TalentFilters } from "../types";
 import { cityLabel, professionLabel } from "@/features/find-a-job/jobs/data/taxonomy";
 
@@ -162,18 +162,24 @@ export function startVideoResume(
     if (!decision.ok) throw new HireError("PRIVACY_DENIED", decision.reason);
   };
   verify(state);
-  const rewatch = hasWatchedVideo(payerAccount(state, scope.payerId), candidate.id, playback.id);
-  const quote = quoteFixed(state, rewatch ? "VIDEO_RESUME_REWATCH" : "VIDEO_RESUME_VIEW", `video:${candidate.id}:${playback.id}`);
+  const key = `video:${candidate.id}:${playback.id}`;
+  // 2 credits opens a 30-day window; rewatches inside it cost 1.
+  const price = viewPrice(state, scope.payerId, candidate.id, key);
+  const rewatch = price.discounted;
+  const quote = { ...quoteFixed(state, rewatch ? "VIDEO_RESUME_REWATCH" : "VIDEO_RESUME_VIEW", key), units: price.units };
   const result = charge(state, scope.payerId, { ...quote, kind: rewatch ? "REOPEN" : "STANDARD", priceRevision: playback.priceRevision }, candidate.details.fullName, verify);
   return result.operation.state === "COMPLETED" && !result.replayed
     ? { ...result, state: recordView(result.state, scope, candidate.id) }
     : result;
 }
 
-/** Opening a candidate's full profile again (Recently viewed, Saved talent) — one paid open each time. */
+/** Opening a candidate's full profile again (Recently viewed, Saved talent). Priced by viewPrice (1 in window, else 2). */
 export function openProfileAgain(state: HireTalentState, accountKey: string, scope: AuthorizedScope, candidateId: string, openId: string): ChargeResult {
   const c = getCandidateForScope(accountKey, state, scope, candidateId);
-  const quote = { ...quoteFixed(state, "PROFILE_REOPEN", `reopen:${candidateId}:${openId}`), kind: "REOPEN" as const, candidateId };
+  const key = `reopen:${candidateId}:${openId}`;
+  // Same rule as videos: 1 credit inside the 30-day window, otherwise 2 (and a new window starts).
+  const price = viewPrice(state, scope.payerId, candidateId, key);
+  const quote = { ...quoteFixed(state, "PROFILE_REOPEN", key), units: price.units, kind: price.discounted ? ("REOPEN" as const) : ("STANDARD" as const), candidateId };
   const result = charge(state, scope.payerId, quote, c.details.fullName, (s) => void getCandidateForScope(accountKey, s, scope, candidateId));
   return result.operation.state === "COMPLETED" && !result.replayed
     ? { ...result, state: recordView(result.state, scope, candidateId) }

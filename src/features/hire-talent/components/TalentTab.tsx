@@ -1,5 +1,6 @@
 "use client";
 
+import { AiSearchBar } from "@/components/AiSearchBar";
 import { useMemo, useState } from "react";
 import { CITIES, PROFESSIONS, findCityInText, resolveCity, resolveProfession } from "@/features/find-a-job/jobs/data/taxonomy";
 import { TALENT_POOL } from "../data/mockCandidates";
@@ -8,7 +9,7 @@ import { EMPTY_TALENT_FILTERS, withScoped } from "../services/htStore";
 import { searchTalent, type TalentSort } from "../services/talentService";
 import type { HiringRequirements, TalentFilters } from "../types";
 import type { Hub } from "./hubContext";
-import { btnOutline, btnSecondary, btnSmall, btnSmallPrimary, Chip, inputClass, SimulatedTag } from "./ui";
+import { btnOutline, btnSecondary, btnSmall, Chip, inputClass } from "./ui";
 import { VideoResumesTab } from "./VideoResumesTab";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -70,9 +71,7 @@ export function filtersFromRequirements(r: HiringRequirements): TalentFilters {
 export function TalentTab({ hub, paused }: { hub: Hub; paused: boolean }) {
   const { api, accountKey, scope, data } = hub;
   const filters = data.filters;
-  const [brief, setBrief] = useState("");
-  const [suggestion, setSuggestion] = useState<ReturnType<typeof interpretBrief> | null>(null);
-  const [letter, setLetter] = useState("");
+  const [letter, setLetter] = useState("A");
   const [sort, setSort] = useState<TalentSort>("ACTIVE");
   const [skillDraft, setSkillDraft] = useState("");
 
@@ -91,87 +90,31 @@ export function TalentTab({ hub, paused }: { hub: Hub; paused: boolean }) {
   const activeCount = [filters.keyword, filters.profession, filters.city, filters.workMode, filters.availability].filter(Boolean).length + filters.skills.length + (filters.minExperience != null ? 1 : 0);
   return (
     <div className="space-y-4">
-      <details className="rounded-xl border border-[#dce6e3] px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold text-[#176b5b]">Search and filter video resumes{activeCount > 0 ? ` (${activeCount})` : ""}</summary>
+      <section aria-labelledby="talent-search-heading" className="rounded-xl border border-[#dce6e3] px-4 py-3">
+        <h3 id="talent-search-heading" className="text-sm font-semibold text-[#176b5b]">Search and filter video resumes{activeCount > 0 ? ` (${activeCount})` : ""}</h3>
         <div className="mt-3 space-y-4">
-          {/* Smart filter assist */}
-          <section className="rounded-2xl border border-[#dce6e3] bg-[#fbfdfc] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#1e3a5f]">What exactly are you searching for?</h3>
-              <SimulatedTag label="Rule-based filter assist · AI pending approval" />
-            </div>
-            <div className="mt-2 flex flex-col gap-2 md:flex-row">
-              <textarea
-                rows={2}
-                value={brief}
-                maxLength={300}
-                onChange={(e) => setBrief(e.target.value)}
-                placeholder="e.g. I need an accountant in Hubballi with 3 years of experience"
-                aria-label="Describe who you are looking for"
-                className={`${inputClass()} md:flex-1`}
-              />
-              <button
-                type="button"
-                className={`${btnOutline} md:self-start`}
-                disabled={!brief.trim()}
-                onClick={() => setSuggestion(interpretBrief(brief))}
-              >
-                Suggest filters
-              </button>
-            </div>
-            {suggestion && (
-              <div className="mt-3 rounded-xl border border-[#bcd3f5] bg-[#eef4ff] p-3">
-                {suggestion.chips.length ? (
-                  <>
-                    <p className="text-xs font-semibold text-[#2456a6]">Suggested filters — review before applying:</p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {suggestion.chips.map((c) => (
-                        <Chip key={c} tone="blue">
-                          {c}
-                        </Chip>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        className={btnSmallPrimary}
-                        onClick={() => {
-                          setFilters({ ...EMPTY_TALENT_FILTERS, ...suggestion.filters });
-                          setSuggestion(null);
-                          hub.notify("Filters applied.");
-                        }}
-                      >
-                        Apply filters
-                      </button>
-                      <button type="button" className={btnSmall} onClick={() => setSuggestion(null)}>
-                        Dismiss
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-xs text-[#2456a6]">We couldn’t recognise a profession, city or experience. Try “video editor in Mumbai, fresher”.</p>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* Search + filters */}
-          <section className="rounded-2xl border border-[#dce6e3] bg-white p-4">
-            <div className="flex flex-col gap-2 md:flex-row md:items-center">
-              <input
-                type="search"
-                value={filters.keyword}
-                onChange={(e) => patch({ keyword: e.target.value })}
-                placeholder="Search by role, skill, qualification or name"
-                aria-label="Search talent"
-                className={`${inputClass()} md:flex-1`}
-              />
-              {hasRequirements && (
+          <AiSearchBar
+            placeholder="Describe who you're looking for — e.g. accountant in Hubballi with 3 years of experience"
+            examples={["Maths teacher in Bengaluru", "Video editor, fresher", "Immediate joiner accountant"]}
+            onSearch={(text) => {
+              const r = interpretBrief(text);
+              const found = Object.keys(r.filters).length > 0;
+              setFilters({ ...EMPTY_TALENT_FILTERS, ...r.filters, keyword: found ? "" : text.slice(0, 80) });
+              return found ? r.chips : [`“${text}”`];
+            }}
+            onClear={() => setFilters(EMPTY_TALENT_FILTERS)}
+            aside={
+              hasRequirements ? (
                 <button type="button" className={usingRequirements ? btnSecondary : btnOutline} onClick={() => setFilters(reqFilters)} disabled={usingRequirements}>
                   {usingRequirements ? "✓ Matching your requirement" : "Use my hiring requirements"}
                 </button>
-              )}
-            </div>
+              ) : undefined
+            }
+          />
+
+          {/* Refine */}
+          <section className="rounded-2xl border border-[#dce6e3] bg-white p-4">
+            <h4 className="text-xs font-semibold text-[#6b7280]">Refine</h4>
             <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
               <select aria-label="Profession" value={filters.profession} onChange={(e) => patch({ profession: e.target.value })} className={`${inputClass()} cursor-pointer`}>
                 <option value="">All professions</option>
@@ -252,8 +195,8 @@ export function TalentTab({ hub, paused }: { hub: Hub; paused: boolean }) {
               </div>
             )}
 
-            <details className="mt-3">
-              <summary className="cursor-pointer text-xs font-semibold text-[#176b5b]">Explore professions A–Z</summary>
+            <div className="mt-3">
+              <h4 className="text-xs font-semibold text-[#176b5b]">Explore professions A–Z</h4>
               <div className="mt-2 flex flex-wrap gap-1">
                 {LETTERS.map((l) => {
                   const has = PROFESSIONS.some((p) => p.label.toUpperCase().startsWith(l));
@@ -281,7 +224,7 @@ export function TalentTab({ hub, paused }: { hub: Hub; paused: boolean }) {
                   ))}
                 </div>
               )}
-            </details>
+            </div>
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -295,7 +238,7 @@ export function TalentTab({ hub, paused }: { hub: Hub; paused: boolean }) {
             </label>
           </div>
         </div>
-      </details>
+      </section>
       <VideoResumesTab key={JSON.stringify([filters, sort])} hub={hub} candidates={results.items} paused={paused} />
     </div>
   );

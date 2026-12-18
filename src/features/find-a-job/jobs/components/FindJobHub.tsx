@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { WelcomeSplash } from "@/components/WelcomeSplash";
 import { ProfileReadyView } from "../../components/ProfileReadyView";
 import { btnPrimary } from "../../components/ui";
 import type { ProfessionalProfileApi } from "../../hooks/useProfessionalProfile";
+import { StatusVisibilityToggle } from "@/components/StatusVisibilityToggle";
 import type { WizardStep } from "../../types";
-import { profileCompletion } from "../../utils/validation";
 import { useFindJob } from "../hooks/useFindJob";
 import {
   hideJob,
@@ -100,6 +101,32 @@ export function FindJobHub({ accountKey, profile, onOpenWizard, resumeVacancyId 
     () => (fj.ready ? vacancies.filter((v) => isLive(v, now) && !isHiddenNow(v, state.feedback[v.id])) : []),
     [fj.ready, vacancies, now, state]
   );
+  // First visit → animated welcome with the user's name and how many jobs are open (remembered per account).
+  const welcomeKey = `jobsin:find-job-welcome:${accountKey}`;
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (!fj.ready || live.length === 0) return;
+    try {
+      if (!window.localStorage.getItem(welcomeKey)) setWelcome(true);
+    } catch {
+      // storage blocked: skip the welcome
+    }
+  }, [fj.ready, live.length, welcomeKey]);
+  const closeWelcome = () => {
+    try {
+      window.localStorage.setItem(welcomeKey, new Date().toISOString());
+    } catch {
+      // ignore
+    }
+    setWelcome(false);
+  };
+  const welcomeName = record.details.fullName.trim().split(/\s+/)[0] || "there";
+  const welcomeStats = [
+    { value: String(new Set(live.map((v) => v.cityCode)).size), label: "Cities" },
+    { value: String(new Set(live.map((v) => v.industryCode)).size), label: "Industries" },
+    { value: String(live.filter((v) => v.workMode === "REMOTE").length), label: "Remote" },
+  ];
+
   const appByVacancy = useMemo(
     () => new Map(fj.ready ? Object.values(state.applications).map((a) => [a.vacancyId, a] as const) : []),
     [fj.ready, state]
@@ -226,7 +253,6 @@ export function FindJobHub({ accountKey, profile, onOpenWizard, resumeVacancyId 
   }).length;
   const activeApps = Object.values(state.applications).filter((a) => a.state === "ACTIVE").length;
   const hasUpdates = state.feedGeneration > state.lastSeenFeedGeneration && activeTab !== "applications";
-  const completion = profileCompletion(record.details, record.preferences);
 
   const tabs: { id: FindJobTab; label: string; badge?: string }[] = [
     { id: "discover", label: "Discover jobs" },
@@ -249,9 +275,23 @@ export function FindJobHub({ accountKey, profile, onOpenWizard, resumeVacancyId 
 
   return (
     <div className="mx-auto max-w-[1340px] space-y-5 p-4 sm:p-6">
+      {welcome && (
+        <WelcomeSplash
+          variant="jobs"
+          eyebrow="Welcome to Find a Job"
+          greeting={`Hi ${welcomeName},`}
+          headline="your next chapter starts here."
+          marquee={[...new Set(live.map((v) => v.title))].slice(0, 14)}
+          count={live.length}
+          countLabel={`open job${live.length === 1 ? "" : "s"} waiting to be explored`}
+          stats={welcomeStats}
+          cta="Start exploring"
+          onClose={closeWelcome}
+        />
+      )}
       {/* Hero */}
       <section className="overflow-hidden rounded-[20px] border border-[#dce6e3] bg-gradient-to-br from-[#0f4c42] to-[#176b5b] p-5 text-white shadow-sm sm:p-7">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-widest text-[#bfe3d5]">Career discovery</span>
@@ -260,10 +300,22 @@ export function FindJobHub({ accountKey, profile, onOpenWizard, resumeVacancyId 
             <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Your next chapter starts here.</h1>
             <p className="mt-1 text-sm text-[#d7ece6]">Find opportunities that match your skills. Applying is free.</p>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <Stat label="Applications" value={activeApps} onClick={() => changeTab("applications")} />
-            <Stat label="Saved" value={savedCount} onClick={() => changeTab("saved")} />
-            <Stat label="Profile" value={`${completion}%`} onClick={() => changeTab("profile")} />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-3">
+            <div className="flex shrink-0 gap-2 sm:gap-3">
+              <Stat label="Applications" value={activeApps} onClick={() => changeTab("applications")} />
+              <Stat label="Saved" value={savedCount} onClick={() => changeTab("saved")} />
+            </div>
+            <StatusVisibilityToggle
+              label="Open to work"
+              enabled={record.openToWork?.enabled ?? false}
+              visibility={record.openToWork?.visibility ?? "private"}
+              onChange={profile.setOpenToWork}
+              hints={{
+                public: "All recruiters can see you're open to work.",
+                private: "Only recruiters see it — never your current employer.",
+              }}
+              offHint="Turn on to let recruiters know you're available."
+            />
           </div>
         </div>
       </section>
@@ -527,7 +579,7 @@ function Stat({ label, value, onClick }: { label: string; value: number | string
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-2xl bg-white/10 px-3 py-2 text-left transition hover:bg-white/20 sm:px-4"
+      className="min-w-[104px] cursor-pointer rounded-2xl bg-white/10 px-3 py-2 text-left transition hover:bg-white/20 sm:px-4"
     >
       <span className="block text-xl font-bold sm:text-2xl">{value}</span>
       <span className="block text-[11px] text-[#d7ece6] sm:text-xs">{label}</span>

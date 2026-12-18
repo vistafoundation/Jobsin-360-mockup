@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cityLabel, professionLabel } from "@/features/find-a-job/jobs/data/taxonomy";
 import { TALENT_BY_ID } from "../data/mockCandidates";
 import { dualVerificationNotice } from "../services/contextService";
-import { creditLabel, quoteFixed, TEST_TARIFF } from "../services/creditService";
+import { creditLabel, quoteFixed, REWATCH_WINDOW_DAYS, TEST_TARIFF, viewPrice } from "../services/creditService";
 import { errorCode, errorMessage } from "../services/errors";
 import { payerAccount } from "../services/htStore";
 import {
@@ -242,10 +242,10 @@ export function CandidateDialog({
       footer={
         <div className="flex items-center justify-between gap-2">
           <button type="button" className={btnSmall} disabled={!prevId} onClick={() => prevId && onNavigate(prevId)}>
-            ← Previous{via === "paid" ? ` · ${creditLabel(TEST_TARIFF.profileReopen)}` : ""}
+            ← Previous{via === "paid" && prevId ? ` · ${creditLabel(viewPrice(state, scope.payerId, prevId).units)}` : ""}
           </button>
           <button type="button" className={btnSmall} disabled={!nextId} onClick={() => nextId && onNavigate(nextId)}>
-            Next profile{via === "paid" ? ` · ${creditLabel(TEST_TARIFF.profileReopen)}` : ""} →
+            Next profile{via === "paid" && nextId ? ` · ${creditLabel(viewPrice(state, scope.payerId, nextId).units)}` : ""} →
           </button>
         </div>
       }
@@ -273,7 +273,7 @@ export function CandidateDialog({
             ? "This candidate applied to your job, so their full profile is open at no cost. Contact details stay protected."
             : via === "watched"
             ? "Included with the video you watched — no extra charge. Contact details stay protected."
-            : `Full profile opened · ${creditLabel(TEST_TARIFF.profileReopen)} per open. Contact details stay protected and follow the candidate’s privacy choices.`}
+            : `Full profile opened. Seeing this candidate again costs 1 credit for ${REWATCH_WINDOW_DAYS} days after a full-price view, then 2. Contact details stay protected.`}
         </InfoNote>
 
         {error && (

@@ -9,13 +9,15 @@ import { payerAccount } from "../services/htStore";
 import { memberships, missingReadiness } from "../services/ownerAdapters";
 import { completionSummary } from "../services/profileService";
 import { isApplicantOf, openProfileAgain, SAVED_SHORTLIST_ID } from "../services/talentService";
-import { creditLabel, hasWatchedVideo, TEST_TARIFF } from "../services/creditService";
+import { creditLabel, hasWatchedVideo, REWATCH_WINDOW_DAYS, TEST_TARIFF } from "../services/creditService";
 import type { HubTab, ReadinessItem, RepresentationMode } from "../types";
 import { ApplicantDialog, ApplicantsTab } from "./ApplicantsTab";
 import { CandidateDialog } from "./CandidateDialog";
 import { CompanyVerificationDialog } from "./CompanyVerificationDialog";
+import { ConnectionsTab } from "./ConnectionsTab";
 import { CreditsTab } from "./CreditsTab";
 import { ChatDialog, EngagementTab, InboxTab } from "./EngagementTabs";
+import { HiringStatusToggle } from "./HiringStatusToggle";
 import { HiringProgressCard, VerificationCard } from "./HiringProfileCards";
 import type { Hub } from "./hubContext";
 import { Icon, type IconName } from "./icons";
@@ -29,14 +31,15 @@ import { cardClass, CompletionRing, ErrorBanner, Toast, useToast, VerificationBa
 
 // ───────────── navigation model ─────────────
 
-type SectionId = "discover" | "jobs" | "people" | "talent" | "recent" | "credits";
+type SectionId = "discover" | "jobs" | "people" | "talent" | "recent" | "connections" | "credits";
 
 const SECTIONS: { id: SectionId; label: string; icon: IconName; tabs: HubTab[]; description: string }[] = [
   { id: "discover", label: "Discover talent", icon: "sparkle", tabs: ["discover"], description: "Video resumes from candidates who allow discovery. Previews and saving are free." },
   { id: "jobs", label: "Jobs", icon: "briefcase", tabs: ["jobs"], description: "Create, publish and manage your job vacancies." },
   { id: "people", label: "Applicants", icon: "inbox", tabs: ["applicants", "engagement", "inbox"], description: "Review applications, follow up on interests you sent, and continue conversations." },
   { id: "talent", label: "Saved talent", icon: "bookmark", tabs: ["saved"], description: "Candidates you saved, organised into shortlists. Watch their video resumes or open their profiles." },
-  { id: "recent", label: "Recently viewed", icon: "clock", tabs: ["recent"], description: `Candidates whose video résumé you played. Rewatch for ${creditLabel(TEST_TARIFF.videoResumeRewatch)} or open the full profile for ${creditLabel(TEST_TARIFF.profileReopen)}.` },
+  { id: "recent", label: "Recently viewed", icon: "clock", tabs: ["recent"], description: `Candidates whose video résumé you played. Rewatching or reopening costs ${creditLabel(TEST_TARIFF.videoResumeRewatch)} for ${REWATCH_WINDOW_DAYS} days after a full-price view, then ${creditLabel(TEST_TARIFF.videoResumeView)}.` },
+  { id: "connections", label: "Contacts & interests", icon: "message", tabs: ["connections"], description: "Candidates whose contact you unlocked or who you sent interest to. Come back anytime — unlocked contacts are never charged again." },
   { id: "credits", label: "Credits", icon: "coins", tabs: ["credits"], description: "Your recruitment balance, prices and transaction history." },
 ];
 
@@ -282,7 +285,8 @@ export function HireHub({
         <Toast message={toast.message} />
         {scopeError && <ErrorBanner message={`${scopeError} Choose a hiring context to continue.`} />}
         <ContextChooser options={contextOptions} onPick={pick} error={switchError} />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
+          <HiringStatusToggle api={api} tone="light" />
           <HiringProgressCard api={api} accountKey={accountKey} onEdit={onEditProfile} compact />
           <VerificationCard api={api} accountKey={accountKey} onRequestVerification={() => setVerifyOpen(true)} />
         </div>
@@ -303,9 +307,11 @@ export function HireHub({
         const openId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         try {
           let ok = false;
+          let units = 0;
           commit((s) => {
             const r = openProfileAgain(s, accountKey, scope, id, openId);
             ok = r.operation.state === "COMPLETED";
+            units = r.operation.units;
             return r.state;
           });
           if (!ok) {
@@ -314,7 +320,7 @@ export function HireHub({
           }
           setSequence(seq);
           setCandidate({ id, via: "paid" });
-          toast.show(`Profile opened · ${creditLabel(TEST_TARIFF.profileReopen)} deducted.`);
+          toast.show(`Profile opened · −${creditLabel(units)}`);
         } catch (err) {
           const code = errorCode(err);
           setOpenError({ message: errorMessage(err), toCredits: code === "PRODUCT_DISABLED" || code === "INSUFFICIENT_CREDITS" });
@@ -441,7 +447,10 @@ export function HireHub({
                 </button>
               </div>
             </div>
-            {!lockedContext && <ContextSwitcher options={contextOptions} current={current} onPick={pick} />}
+            <div className="flex w-full flex-col gap-3 sm:w-auto lg:items-end">
+              {!lockedContext && <ContextSwitcher options={contextOptions} current={current} onPick={pick} />}
+              <HiringStatusToggle api={api} className="lg:w-[280px]" />
+            </div>
           </div>
         </section>
 
@@ -457,19 +466,65 @@ export function HireHub({
       {switchError && <ErrorBanner message={switchError} onDismiss={() => setSwitchError(null)} />}
 
       {!summary.complete && (
-        <section className="flex flex-col gap-4 rounded-[20px] border border-[#cfe0f7] bg-linear-to-r from-[#f3f7ff] to-white p-4 sm:flex-row sm:items-center sm:p-5">
-          <CompletionRing percent={summary.percent} size={56} />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-bold text-[#1e3a5f]">Finish your hiring profile</h2>
-            <p className="mt-0.5 text-xs text-[#3d5856]">You can keep browsing. Completing it personalises talent suggestions and pre-fills your job posts.</p>
+        <section aria-labelledby="ht-profile-status" className="rounded-[20px] border border-[#bcd3f5] bg-[#f7faff] p-4 shadow-sm sm:p-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center">
+            <div className="flex items-center gap-4">
+              <CompletionRing percent={summary.percent} size={128} />
+              <div className="min-w-0">
+                <h2 id="ht-profile-status" className="text-lg font-bold text-[#1e3a5f]">Finish your hiring profile</h2>
+                <p className="text-sm text-[#657d7b]">You can keep browsing. Completing it personalises talent suggestions and pre-fills your job posts.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onEditProfile(summary.step1 ? 2 : 1)}
+              className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#152b47] md:ml-auto"
+            >
+              Complete profile <Icon name="arrowRight" size={15} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onEditProfile(summary.step1 ? 2 : 1)}
-            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#152b47]"
-          >
-            Complete profile <Icon name="arrowRight" size={15} />
-          </button>
+          <ul className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="Hiring profile items">
+            {summary.items.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onEditProfile(item.step)}
+                  title={item.done ? `Edit ${item.label.toLowerCase()}` : item.hint}
+                  className={`group flex h-full w-full cursor-pointer items-center gap-3 rounded-xl border bg-white px-3.5 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                    item.done
+                      ? "border-[#cfe6dc] hover:border-[#176b5b] hover:shadow-sm focus-visible:outline-[#176b5b]"
+                      : "border-[#dbe4f3] hover:-translate-y-px hover:border-[#2563eb] hover:shadow-[0_6px_16px_-8px_rgba(37,99,235,0.35)] focus-visible:outline-[#2563eb]"
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition ${
+                      item.done ? "bg-[#e8f5ef] text-[#176b5b]" : "bg-[#eef4ff] text-[#2563eb] group-hover:bg-[#2563eb] group-hover:text-white"
+                    }`}
+                  >
+                    {item.done ? "✓" : "+"}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold tracking-wide text-[#657d7b] uppercase">{item.label}</span>
+                    {item.done ? (
+                      <span className="block truncate text-base font-bold text-[#183638]">{item.value || "Added"}</span>
+                    ) : (
+                      <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-[#8093a0]">{item.hint}</span>
+                    )}
+                    <span className="sr-only">{item.done ? " — done" : " — needed"}</span>
+                  </span>
+                  {!item.done && (
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 rounded-full border border-[#c7d8f5] px-3 py-1 text-xs font-semibold text-[#2563eb] transition group-hover:border-[#2563eb] group-hover:bg-[#2563eb] group-hover:text-white"
+                    >
+                      Add
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -542,6 +597,7 @@ export function HireHub({
             {tab === "discover" && <TalentTab key={optionKey(scope)} hub={hub} paused={Boolean(candidate || readiness || verifyOpen)} />}
             {tab === "saved" && <SavedTab hub={hub} />}
             {tab === "recent" && <RecentTab hub={hub} />}
+            {tab === "connections" && <ConnectionsTab hub={hub} />}
             {tab === "jobs" && <JobsTab hub={hub} />}
             {tab === "applicants" && <ApplicantsTab hub={hub} />}
             {tab === "engagement" && <EngagementTab hub={hub} />}

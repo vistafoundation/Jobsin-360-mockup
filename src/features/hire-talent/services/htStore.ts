@@ -112,6 +112,7 @@ export function createContextData(): ContextData {
     filters: EMPTY_TALENT_FILTERS,
     idempotency: {},
     directContacts: {},
+    defaultInterestMessage: "",
   };
 }
 
@@ -142,6 +143,8 @@ export function createState(accountKey: string): HireTalentState {
       domainEvidenceVersion: 1,
     },
     lastTab: "discover",
+    hiringStatus: { enabled: false, visibility: "private", updatedAt: null },
+    welcomeBonusAt: null,
   };
 }
 
@@ -193,6 +196,7 @@ function readState(accountKey: string): HireTalentState {
       },
     },
     demo: { ...fresh.demo, ...rest.demo },
+    hiringStatus: { ...fresh.hiringStatus, ...rest.hiringStatus },
     scoped,
     payers,
   };

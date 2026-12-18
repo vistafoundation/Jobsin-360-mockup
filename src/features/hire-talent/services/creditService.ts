@@ -72,6 +72,51 @@ export function hasWatchedVideo(payer: PayerAccount, candidateId: string, except
   );
 }
 
+/** Rewatch window: a full-price view (video or profile) makes every repeat view 1 credit for this many days. */
+export const REWATCH_WINDOW_DAYS = 30;
+const WINDOW_MS = REWATCH_WINDOW_DAYS * 86_400_000;
+
+export interface ViewPrice {
+  units: number;
+  /** True while inside the 30-day window opened by the last full-price view. */
+  discounted: boolean;
+  /** Never paid for this candidate in this payer account. */
+  firstView: boolean;
+  /** When the discounted rate ends (ISO), if a window is open. */
+  windowEndsAt: string | null;
+  /** Last paid view of any kind (ISO). */
+  lastViewedAt: string | null;
+}
+
+function isViewOp(op: CreditOperation, candidateId: string) {
+  return (
+    op.state === "COMPLETED" &&
+    (op.businessKey.startsWith(`video:${candidateId}:`) || op.businessKey.startsWith(`reopen:${candidateId}:`))
+  );
+}
+
+/**
+ * The one pricing rule for seeing a candidate again (video resume or full profile):
+ * first view or a view after the window lapsed = full price (2) and opens a new
+ * 30-day window; any view inside the window = 1 credit.
+ */
+export function viewPrice(state: HireTalentState, payerId: string, candidateId: string, exceptKey?: string): ViewPrice {
+  const payer = payerAccount(state, payerId);
+  const ops = Object.values(payer.operations).filter((op) => isViewOp(op, candidateId) && op.businessKey !== exceptKey);
+  const latest = (list: CreditOperation[]) => list.reduce<string | null>((m, op) => (!m || op.createdAt > m ? op.createdAt : m), null);
+  const anchor = latest(ops.filter((op) => op.kind === "STANDARD"));
+  const now = htNow(state);
+  const windowEnd = anchor ? Date.parse(anchor) + WINDOW_MS : 0;
+  const discounted = Boolean(anchor) && now < windowEnd;
+  return {
+    units: discounted ? TEST_TARIFF.videoResumeRewatch : TEST_TARIFF.videoResumeView,
+    discounted,
+    firstView: ops.length === 0,
+    windowEndsAt: discounted ? new Date(windowEnd).toISOString() : null,
+    lastViewedAt: latest(ops),
+  };
+}
+
 export function quoteFixed(state: HireTalentState, action: Exclude<CreditAction, "PROFILE_REVIEW">, businessKey: string): CreditQuote {
   const units = {
     DIRECT_CONTACT: TEST_TARIFF.directContact,
@@ -238,6 +283,25 @@ export function grantTestUnits(state: HireTalentState, payerId: string, units: n
     balance: p.balance + units,
     journal: [{ id: entryId, operationId: null, units, kind: "TEST_GRANT" as const, label: "Test-only mock units (not purchased, no monetary value)", at: iso }, ...p.journal],
   }));
+}
+
+export const WELCOME_BONUS_UNITS = 100;
+
+/**
+ * One-time welcome bonus on the first Hire Talent visit. Idempotent: guarded by `welcomeBonusAt`.
+ * Credited to the personal wallet through the ledger, so the header balance and Credits history update together.
+ * Also switches on the (demo) tariff so the credits can actually be spent.
+ */
+export function grantWelcomeBonus(state: HireTalentState, payerId: string): HireTalentState {
+  if (state.welcomeBonusAt) return state;
+  const [entryId, s1] = nextId(state);
+  const iso = new Date(htNow(state)).toISOString();
+  const s2 = withPayer(s1, payerId, (p) => ({
+    ...p,
+    balance: p.balance + WELCOME_BONUS_UNITS,
+    journal: [{ id: entryId, operationId: null, units: WELCOME_BONUS_UNITS, kind: "TEST_GRANT" as const, label: "Welcome bonus · 100 free credits", at: iso }, ...p.journal],
+  }));
+  return { ...s2, welcomeBonusAt: iso, demo: { ...s2.demo, testPricingEnabled: true } };
 }
 
 export function hasEntitlement(state: HireTalentState, payerId: string, action: CreditAction, businessKey: string): boolean {

@@ -304,3 +304,75 @@
   stroke-dasharray: 240;
   animation: pfStrokeDraw 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+/* Hire Talent shorts: bottom sheets slide up inside the card */
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[sheet-up_\.22s_ease-out\] { animation: none; }
+}
+
+/* Hire Talent shorts: credit deduction feedback */
+@keyframes credit-pop {
+  0% { transform: translateY(8px) scale(0.85); opacity: 0; }
+  15% { transform: translateY(0) scale(1.08); opacity: 1; }
+  30% { transform: translateY(0) scale(1); }
+  75% { transform: translateY(-6px); opacity: 1; }
+  100% { transform: translateY(-34px); opacity: 0; }
+}
+@keyframes credit-fade {
+  0%, 15% { opacity: 0; }
+  30%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[credit-pop_1\.8s_ease-out_forwards\], .animate-\[credit-fade_1\.8s_ease-out_forwards\] { animation-duration: 1.8s; animation-name: credit-fade; }
+}
+
+/* ── First-visit welcome (cinematic) ── */
+@keyframes cine-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cine-out { to { opacity: 0; } }
+@keyframes cine-content-out-kf { to { opacity: 0; transform: scale(1.06); filter: blur(10px); } }
+@keyframes cine-word-kf {
+  from { opacity: 0; transform: translateY(0.45em); filter: blur(10px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes cine-fade-kf {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes cine-settle-kf { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes cine-drift-a { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8vw, 6vh) scale(1.1); } }
+@keyframes cine-drift-b { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-7vw, -5vh) scale(1.08); } }
+@keyframes cine-drift-c { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-5vw, 7vh); } }
+@keyframes cine-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes cine-coin-spin { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@keyframes cine-coin-enter-kf {
+  0% { opacity: 0; transform: translateY(-40px) scale(0.5); filter: blur(8px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes cine-coin-glow-kf { 0%, 100% { filter: drop-shadow(0 0 0 rgba(251,191,36,0)); } 50% { filter: drop-shadow(0 0 28px rgba(251,191,36,0.75)); } }
+.cine-stage-in { animation: cine-in 600ms ease-out both; }
+.cine-stage-out { animation: cine-out 650ms ease-in 150ms forwards; }
+.cine-content-out { animation: cine-content-out-kf 550ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+.cine-word { opacity: 0; animation: cine-word-kf 800ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.cine-fade { opacity: 0; animation: cine-fade-kf 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.cine-settle { animation: cine-settle-kf 600ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cine-aurora-a { animation: cine-drift-a 18s ease-in-out infinite; }
+.cine-aurora-b { animation: cine-drift-b 22s ease-in-out infinite; }
+.cine-aurora-c { animation: cine-drift-c 26s ease-in-out infinite; }
+.cine-coin-enter { animation: cine-coin-enter-kf 1000ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both; }
+.cine-coin { animation: cine-coin-spin 6s linear infinite; }
+.cine-coin-glow { animation: cine-coin-spin 6s linear infinite, cine-coin-glow-kf 2.4s ease-in-out infinite; }
+.cine-fly-coin {
+  position: fixed; left: -14px; top: -14px; z-index: 200; width: 28px; height: 28px; border-radius: 999px; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff7d6 0%, #fcd34d 30%, #f59e0b 65%, #b45309 100%);
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.8), inset 0 -3px 5px rgba(120, 53, 15, 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cine-word, .cine-fade, .cine-stage-in, .cine-coin-enter { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  .cine-aurora-a, .cine-aurora-b, .cine-aurora-c, .cine-coin, .cine-coin-glow, .cine-settle { animation: none; }
+  [style*="cine-marquee"] { animation: none !important; }
+}

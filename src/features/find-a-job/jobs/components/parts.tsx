@@ -112,7 +112,10 @@ export function CompletionRing({ percent, size = 64 }: { percent: number; size?:
           strokeDashoffset={c - (c * percent) / 100}
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-[#183638]">
+      <span
+        className="absolute inset-0 flex items-center justify-center font-bold tracking-tight text-[#183638]"
+        style={{ fontSize: Math.max(14, Math.round(size * 0.24)) }}
+      >
         {percent}%
       </span>
     </div>

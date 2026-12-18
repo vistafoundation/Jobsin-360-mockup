@@ -1,5 +1,6 @@
 "use client";
 
+import { HiringStatusToggle } from "./HiringStatusToggle";
 import { useRef, useState } from "react";
 import type { HireTalentApi } from "../hooks/useHireTalent";
 import { errorMessage } from "../services/errors";
@@ -184,7 +185,8 @@ export function HiringProfileSetup({
                 <p className="text-sm text-[#657d7b]">Set up your profile and hiring requirements to find the right talent.</p>
               </div>
             </div>
-            <div className="flex flex-col items-start gap-1 sm:items-end">
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              <HiringStatusToggle api={api} tone="light" className="w-full sm:w-[280px]" />
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
                   summary.complete ? "border-[#bfe3d5] bg-[#e8f5ef] text-[#176b5b]" : "border-[#f3c6c6] bg-[#fbeeee] text-[#b42332]"

@@ -87,6 +87,11 @@ function normalize(record: ProfessionalProfileRecord): ProfessionalProfileRecord
     resume: record.resume ?? null,
     lastDraftSavedAt: record.lastDraftSavedAt ?? null,
     completedAt: record.completedAt ?? null,
+    openToWork: {
+      enabled: Boolean(record.openToWork?.enabled),
+      visibility: record.openToWork?.visibility === "public" ? "public" : "private",
+      updatedAt: record.openToWork?.updatedAt ?? null,
+    },
   };
 }
 
@@ -180,6 +185,7 @@ export function createProfileRecord(
     updatedAt: now,
     lastDraftSavedAt: null,
     completedAt: null,
+    openToWork: { enabled: false, visibility: "private", updatedAt: null },
   };
 }
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cityLabel, professionLabel } from "@/features/find-a-job/jobs/data/taxonomy";
 import { TALENT_BY_ID } from "../data/mockCandidates";
-import { creditLabel, TEST_TARIFF } from "../services/creditService";
+import { creditLabel, REWATCH_WINDOW_DAYS, TEST_TARIFF, viewPrice } from "../services/creditService";
 import { errorMessage } from "../services/errors";
 import {
   accessDecision,
@@ -35,7 +35,7 @@ function MemberRow({ hub, candidateId, meta, onRemove, onOpen }: { hub: Hub; can
             </p>
           </div>
           <button type="button" className={btnSmallPrimary} onClick={onOpen}>
-            View profile · {creditLabel(TEST_TARIFF.profileReopen)}
+            View profile · {creditLabel(viewPrice(hub.api.state, hub.scope.payerId, candidateId).units)}
           </button>
         </>
       ) : (
@@ -161,7 +161,7 @@ export function RecentTab({ hub }: { hub: Hub }) {
   const { api, scope, data } = hub;
   const entries = Object.entries(data.recentTalent).sort((a, b) => b[1].lastViewedAt.localeCompare(a[1].lastViewedAt));
   if (!entries.length) {
-    return <EmptyState icon="🕘" title="No recently viewed talent" text={`Every candidate whose video résumé you play in this hiring context appears here. Opening a full profile costs ${creditLabel(TEST_TARIFF.profileReopen)}.`} action={<button type="button" className={btnSmall} onClick={() => hub.goTab("discover")}>Discover talent</button>} />;
+    return <EmptyState icon="🕘" title="No recently viewed talent" text={`Every candidate whose video résumé you play in this hiring context appears here. Seeing someone again costs ${creditLabel(TEST_TARIFF.videoResumeRewatch)} for ${REWATCH_WINDOW_DAYS} days after a full-price view, then ${creditLabel(TEST_TARIFF.videoResumeView)}.`} action={<button type="button" className={btnSmall} onClick={() => hub.goTab("discover")}>Discover talent</button>} />;
   }
   const engaged = engagedIds(data);
   const candidates = entries.map(([id, view]) => {
@@ -217,7 +217,7 @@ export function RecentTab({ hub }: { hub: Hub }) {
                       className={btnSmallPrimary}
                       onClick={() => hub.openCandidate(id, candidates.filter((item) => item.candidate).map((item) => item.id))}
                     >
-                      View profile · {creditLabel(TEST_TARIFF.profileReopen)}
+                      View profile · {creditLabel(viewPrice(api.state, scope.payerId, id).units)}
                     </button>
                   </div>
                 </>

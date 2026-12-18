@@ -359,6 +359,8 @@ export interface ContextData {
   filters: TalentFilters;
   idempotency: Record<string, string>;
   directContacts: Record<string, string>;
+  /** Message sent with "Interest" from the shorts unless the recruiter writes a custom one. `{name}` = candidate's first name. */
+  defaultInterestMessage: string;
 }
 
 export interface DemoSettings {
@@ -376,11 +378,19 @@ export type HubTab =
   | "discover"
   | "saved"
   | "recent"
+  | "connections"
   | "jobs"
   | "applicants"
   | "engagement"
   | "inbox"
   | "credits";
+
+/** Public "Hiring" signal shown to job seekers. */
+export interface HiringStatus {
+  enabled: boolean;
+  visibility: "public" | "private";
+  updatedAt: string | null;
+}
 
 export interface HireTalentState {
   version: 1;
@@ -396,6 +406,9 @@ export interface HireTalentState {
   scoped: Record<string, ContextData>;
   demo: DemoSettings;
   lastTab: HubTab;
+  hiringStatus: HiringStatus;
+  /** When the one-time 100-credit welcome bonus was added (null until the first visit). */
+  welcomeBonusAt: string | null;
 }
 
 export type HireErrorCode =

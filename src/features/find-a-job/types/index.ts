@@ -68,6 +68,15 @@ export interface ResumeData {
 
 export type ProfileStatus = "draft" | "completed";
 
+export type ProfileVisibility = "public" | "private";
+
+/** Job-seeking signal. Public = visible to all recruiters; private = only recruiters outside your current company. */
+export interface OpenToWorkSetting {
+  enabled: boolean;
+  visibility: ProfileVisibility;
+  updatedAt: string | null;
+}
+
 export interface ProfessionalProfileRecord {
   version: 1;
   accountKey: string;
@@ -81,6 +90,8 @@ export interface ProfessionalProfileRecord {
   updatedAt: string;
   lastDraftSavedAt: string | null;
   completedAt: string | null;
+  /** Optional for records saved before this setting existed; normalized on read. */
+  openToWork?: OpenToWorkSetting;
 }
 
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;

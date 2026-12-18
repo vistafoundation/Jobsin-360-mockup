@@ -540,7 +540,7 @@ export function DashboardShell({
                 </div>
               )}
 
-              <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#f0dfa6] bg-[#fef7dc] px-2.5 py-1.5 text-[11px] font-bold text-[#6c4f00] sm:px-3 sm:text-sm">
+              <div data-credit-wallet className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#f0dfa6] bg-[#fef7dc] px-2.5 py-1.5 text-[11px] font-bold text-[#6c4f00] sm:px-3 sm:text-sm">
                 <span aria-hidden="true">🪙</span>
                 <span>{creditLabel}: {credits}</span>
               </div>

@@ -13,6 +13,7 @@ import {
 import type {
   JobPreferences,
   ProfessionalDetails,
+  OpenToWorkSetting,
   ProfessionalProfileRecord,
   ProfilePrefill,
   ResumeData,
@@ -71,6 +72,16 @@ export function useProfessionalProfile(accountKey: string, prefill: ProfilePrefi
       saveDraft: () =>
         mutate((r) => ({ ...r, lastDraftSavedAt: new Date().toISOString() })),
       setResume: (resume: ResumeData | null) => mutate((r) => ({ ...r, resume })),
+      setOpenToWork: (fields: Partial<Pick<OpenToWorkSetting, "enabled" | "visibility">>) =>
+        mutate((r) => ({
+          ...r,
+          openToWork: {
+            enabled: r.openToWork?.enabled ?? false,
+            visibility: r.openToWork?.visibility ?? "private",
+            ...fields,
+            updatedAt: new Date().toISOString(),
+          },
+        })),
       finish: () =>
         mutate((r) => {
           const now = new Date().toISOString();

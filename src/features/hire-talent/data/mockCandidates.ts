@@ -19,6 +19,24 @@ import {
 import type { PortfolioTemplate, ResumeTemplate } from "@/types/profile";
 import type { CandidatePolicy } from "../types";
 
+export interface CandidateVideo {
+  src: string;
+  title: string;
+}
+
+/** Extra sample clips for a few candidates, so the shorts can show more than one video. */
+const EXTRA_VIDEOS: Record<string, CandidateVideo[]> = {
+  "9100001": [
+    { src: "/videos/teaching-demo.mp4", title: "Teaching demo" },
+    { src: "/videos/case-study.mp4", title: "Case study" },
+  ],
+  "9100005": [{ src: "/videos/primary-intro.mp4", title: "A day at work" }],
+  "9100007": [
+    { src: "/videos/case-study.mp4", title: "Project walkthrough" },
+    { src: "/videos/primary-intro.mp4", title: "Why I'm a fit" },
+  ],
+};
+
 export interface TalentCandidate {
   id: string;
   /** Owner account — used for the self-action guard. */
@@ -33,6 +51,8 @@ export interface TalentCandidate {
   years: number;
   hasVideo: boolean;
   videoResume?: { src: string; sample: boolean };
+  /** All of the candidate's short videos, played in order like a story. The first is always the video resume. */
+  videos: CandidateVideo[];
   languages: string[];
   lastActiveDays: number;
   /** Contact details — revealed only through an authorized direct-contact projection. */
@@ -79,6 +99,7 @@ function mock(
     years: facets.years,
     hasVideo: Boolean(facets.video),
     videoResume: facets.video ? { src: `/video-resumes/${id}.webm`, sample: true } : undefined,
+    videos: facets.video ? [{ src: `/video-resumes/${id}.webm`, title: "Introduction" }, ...(EXTRA_VIDEOS[id] ?? [])] : [],
     languages: facets.languages ?? ["English"],
     lastActiveDays: facets.active ?? 2,
     contact,

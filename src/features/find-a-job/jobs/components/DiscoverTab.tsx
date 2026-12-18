@@ -1,19 +1,18 @@
 "use client";
 
+import { AiSearchBar } from "@/components/AiSearchBar";
 import { useMemo, useState } from "react";
-import { btnPrimary, btnSecondary, inputClass } from "../../components/ui";
+import { btnSecondary, inputClass } from "../../components/ui";
 import {
-  cityLabel,
   CITIES,
+  cityLabel,
   EMPLOYMENT_TYPE_LABELS,
   EXPERIENCE_FILTERS,
-  findCityInText,
   INDUSTRY_TERMS,
   industryLabel,
   POSTED_WITHIN,
   PROFESSIONS,
   professionLabel,
-  resolveCity,
   WORK_MODE_LABELS,
 } from "../data/taxonomy";
 import { EMPTY_FILTERS } from "../services/careerStore";
@@ -35,7 +34,7 @@ import type {
   WorkMode,
 } from "../types";
 import { JobCard, type JobCardActions } from "./JobCard";
-import { Chip, EmptyState } from "./parts";
+import { EmptyState } from "./parts";
 
 interface DiscoverTabProps extends JobCardActions {
   live: Vacancy[];
@@ -76,7 +75,6 @@ export function DiscoverTab(props: DiscoverTabProps) {
   const visible = ranked.slice(0, pages * PAGE_SIZE);
 
   const [showFilters, setShowFilters] = useState(false);
-  const [showAZ, setShowAZ] = useState(false);
   const [letter, setLetter] = useState("A");
 
   const set = (patch: Partial<SearchFilters>) => onChangeFilters({ ...filters, ...patch });
@@ -93,6 +91,7 @@ export function DiscoverTab(props: DiscoverTabProps) {
   }, [live]);
 
   const activeFilterCount =
+    (filters.cityCode ? 1 : 0) +
     filters.workModes.length +
     filters.employmentTypes.length +
     (filters.experience ? 1 : 0) +
@@ -113,15 +112,25 @@ export function DiscoverTab(props: DiscoverTabProps) {
 
   return (
     <div className="space-y-4">
-      <SearchBar
-        key={`${filters.keyword}|${filters.cityCode}`}
-        filters={filters}
-        profileCityCode={profileCityCode}
-        onSubmit={(keyword, cityCode) => set({ keyword, cityCode })}
-      />
-
-      <SmartBrief
-        onApply={(patch) => onChangeFilters({ ...EMPTY_FILTERS, ...patch })}
+      <AiSearchBar
+        placeholder="Describe the job you want — e.g. part-time teaching job in Mysuru for freshers"
+        examples={["Accountant in Hubballi", "Remote React developer", "Part-time teacher in Bengaluru"]}
+        onSearch={(text) => {
+          const r = interpretQuery(text);
+          onChangeFilters({ ...EMPTY_FILTERS, ...r.filters, keyword: r.keyword.slice(0, 80) });
+          return [...r.chips, ...(r.keyword ? [`“${r.keyword}”`] : [])];
+        }}
+        onClear={() => onChangeFilters(EMPTY_FILTERS)}
+        footer={
+          <>
+            {profileCityCode && filters.cityCode !== profileCityCode && (
+              <button type="button" onClick={() => set({ cityCode: profileCityCode })} className="cursor-pointer font-semibold text-[#176b5b] hover:underline">
+                📍 Jobs near {cityLabel(profileCityCode)} (from your profile)
+              </button>
+            )}
+            <span className="text-[#6b7280]">Remote jobs are included in every city search.</span>
+          </>
+        }
       />
 
       {/* Categories (industry) */}
@@ -142,17 +151,8 @@ export function DiscoverTab(props: DiscoverTabProps) {
 
       {/* A–Z professions */}
       <div className="rounded-2xl border border-[#dce6e3] bg-white">
-        <button
-          type="button"
-          aria-expanded={showAZ}
-          onClick={() => setShowAZ((s) => !s)}
-          className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm font-bold text-[#1e3a5f]"
-        >
-          <span>🔤 Browse professions A–Z</span>
-          <span aria-hidden="true">{showAZ ? "▲" : "▼"}</span>
-        </button>
-        {showAZ && (
-          <div className="border-t border-[#e5eeeb] px-4 py-3">
+        <h2 className="px-4 pt-3 text-sm font-bold text-[#1e3a5f]">🔤 Browse professions A–Z</h2>
+        <div className="px-4 pt-2 pb-3">
             <div className="flex flex-wrap gap-1" role="tablist" aria-label="Profession initial">
               {LETTERS.map((l) => {
                 const has = PROFESSIONS.some((p) => p.label.toUpperCase().startsWith(l));
@@ -193,7 +193,6 @@ export function DiscoverTab(props: DiscoverTabProps) {
               })}
             </ul>
           </div>
-        )}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -211,6 +210,23 @@ export function DiscoverTab(props: DiscoverTabProps) {
             </span>
           </button>
           <div className={`${showFilters ? "block" : "hidden"} space-y-4 border-t border-[#e5eeeb] px-4 py-4 lg:block`}>
+            <FilterGroup title="Location">
+              <select
+                aria-label="Location"
+                value={filters.cityCode}
+                onChange={(e) => set({ cityCode: e.target.value })}
+                className={`${inputClass()} cursor-pointer`}
+              >
+                <option value="">All locations</option>
+                {[...CITIES].sort((x, y) => x.label.localeCompare(y.label)).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                    {c.code === profileCityCode ? " (your city)" : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[11px] text-[#657d7b]">Remote jobs are always included.</p>
+            </FilterGroup>
             <FilterGroup title="Work mode">
               {(Object.keys(WORK_MODE_LABELS) as WorkMode[]).map((m) => (
                 <Check
@@ -415,193 +431,6 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
       />
       {label}
     </label>
-  );
-}
-
-function SearchBar({
-  filters,
-  profileCityCode,
-  onSubmit,
-}: {
-  filters: SearchFilters;
-  profileCityCode: string;
-  onSubmit: (keyword: string, cityCode: string) => void;
-}) {
-  const [keyword, setKeyword] = useState(filters.keyword);
-  const [city, setCity] = useState(filters.cityCode ? cityLabel(filters.cityCode) : "");
-  const [error, setError] = useState("");
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const k = keyword.trim().slice(0, 80);
-    if (!city.trim()) {
-      setError("");
-      onSubmit(k, "");
-      return;
-    }
-    const term = resolveCity(city) ?? findCityInText(city);
-    if (!term) {
-      setError(`We don't have jobs listed for “${city.trim()}” yet. Try a nearby city.`);
-      return;
-    }
-    setError("");
-    onSubmit(k, term.code);
-  }
-
-  return (
-    <form onSubmit={submit} role="search" className="rounded-2xl border border-[#dce6e3] bg-white p-3 shadow-sm sm:p-4">
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,240px)_auto]">
-        <div className="relative">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm" aria-hidden="true">
-            🔍
-          </span>
-          <input
-            type="search"
-            aria-label="Search jobs by title, skill or company"
-            value={keyword}
-            maxLength={80}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Job title, skill or company"
-            className={`${inputClass()} pl-9`}
-          />
-        </div>
-        <div className="relative">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm" aria-hidden="true">
-            📍
-          </span>
-          <input
-            type="text"
-            list="fj-city-options"
-            aria-label="City"
-            aria-invalid={Boolean(error) || undefined}
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="City (e.g. Bengaluru)"
-            className={`${inputClass(Boolean(error))} pl-9`}
-          />
-          <datalist id="fj-city-options">
-            {CITIES.map((c) => (
-              <option key={c.code} value={c.label} />
-            ))}
-          </datalist>
-        </div>
-        <button type="submit" className={btnPrimary}>
-          Search
-        </button>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-        {profileCityCode && filters.cityCode !== profileCityCode && (
-          <button
-            type="button"
-            onClick={() => onSubmit(filters.keyword, profileCityCode)}
-            className="cursor-pointer font-semibold text-[#176b5b] underline"
-          >
-            📍 Jobs near {cityLabel(profileCityCode)} (from your profile)
-          </button>
-        )}
-        <span className="text-[#657d7b]">Remote jobs are included in every city search.</span>
-      </div>
-      {error && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-[#c63636]">
-          {error}
-        </p>
-      )}
-    </form>
-  );
-}
-
-/** Natural-language brief → explicit filters, using taxonomy rules (AI brief is pending approval). */
-function SmartBrief({ onApply }: { onApply: (patch: Partial<SearchFilters>) => void }) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [result, setResult] = useState<ReturnType<typeof interpretQuery> | null>(null);
-
-  return (
-    <div className="rounded-2xl border border-[#d9d4f7] bg-[#f8f7ff]">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left"
-      >
-        <span>
-          <span className="block text-sm font-bold text-[#3b2fa8]">✨ Describe the job you want</span>
-          <span className="block text-xs text-[#5d5a7a]">
-            We turn your words into filters you can check. Rule-based matching — AI search is awaiting approval.
-          </span>
-        </span>
-        <span aria-hidden="true" className="text-[#3b2fa8]">
-          {open ? "▲" : "▼"}
-        </span>
-      </button>
-      {open && (
-        <div className="border-t border-[#e4e0fb] px-4 py-3">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (text.trim().length < 3) return;
-              setResult(interpretQuery(text.slice(0, 300)));
-            }}
-            className="flex flex-col gap-2 sm:flex-row"
-          >
-            <input
-              type="text"
-              aria-label="Describe the job you want"
-              value={text}
-              maxLength={300}
-              onChange={(e) => {
-                setText(e.target.value);
-                setResult(null);
-              }}
-              placeholder="e.g. part-time teaching job in Bangalore for freshers"
-              className={inputClass()}
-            />
-            <button type="submit" className={btnSecondary} disabled={text.trim().length < 3}>
-              Suggest filters
-            </button>
-          </form>
-          {result && (
-            <div className="mt-3 rounded-xl border border-[#e4e0fb] bg-white p-3">
-              {result.chips.length || result.keyword ? (
-                <>
-                  <p className="text-xs font-bold text-[#183638]">We understood:</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {result.chips.map((c) => (
-                      <Chip key={c} tone="blue">
-                        {c}
-                      </Chip>
-                    ))}
-                    {result.keyword && <Chip>Keyword: {result.keyword}</Chip>}
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={btnPrimary}
-                      onClick={() => {
-                        onApply({ ...result.filters, keyword: result.keyword });
-                        setText("");
-                        setResult(null);
-                        setOpen(false);
-                      }}
-                    >
-                      Apply these filters
-                    </button>
-                    <button type="button" className={btnSecondary} onClick={() => setResult(null)}>
-                      Edit description
-                    </button>
-                  </div>
-                  <p className="mt-2 text-[11px] text-[#657d7b]">Your description is not saved.</p>
-                </>
-              ) : (
-                <p className="text-sm text-[#657d7b]">
-                  We couldn&apos;t recognise a role, place or job type. Try words like “teacher”, “Mysuru” or “part-time”.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 
