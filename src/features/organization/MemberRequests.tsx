@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { memberRoles, pendingApplicants, reviewRequest, sendInvitation } from "./model";
+import { INVITE_MESSAGE_LIMIT, INVITE_VALID_DAYS, memberRoles, pendingApplicants, reviewRequest, sendInvitation } from "./model";
 import s from "./organization.module.css";
 
 export function MemberRequests({ id }: { id: string }) {
   const [roles, setRoles] = useState<Record<string,string>>({});
   const [contact, setContact] = useState("");
   const [message, setMessage] = useState("");
+  const [note, setNote] = useState("");
   const applicants = pendingApplicants(id);
   function rolePicker(key: string) {
     return <label>Workspace role <select value={roles[key] ?? "Recruiter"} onChange={e => setRoles({ ...roles, [key]: e.target.value })}>
@@ -25,8 +26,13 @@ export function MemberRequests({ id }: { id: string }) {
           {status === "approved" ? "Approve" : "Decline"}</button>)}</div>
     </div>)}
     <h2>Invite a member</h2>
-    <form className={s.form} onSubmit={e => { e.preventDefault(); run(() => { sendInvitation(id, contact, roles.invite ?? "Recruiter"); setContact(""); }, "Invitation sent."); }}>
+    <form className={s.form} onSubmit={e => { e.preventDefault(); run(() => { sendInvitation(id, contact, roles.invite ?? "Recruiter", note); setContact(""); setNote(""); }, "Invitation sent. It expires in " + INVITE_VALID_DAYS + " days."); }}>
       <label>Email or mobile number<input required value={contact} onChange={e => setContact(e.target.value)} /></label>
-      {rolePicker("invite")}<button className={s.primary}>Send invitation</button>
+      {rolePicker("invite")}
+      <label style={{ flexBasis: "100%" }}>Message (optional)
+        <textarea value={note} maxLength={INVITE_MESSAGE_LIMIT} onChange={e => setNote(e.target.value)} placeholder="Tell them why you'd like them on the team." />
+        <small>{note.length}/{INVITE_MESSAGE_LIMIT}</small>
+      </label>
+      <button className={s.primary}>Send invitation</button>
     </form>{message && <p role="status">{message}</p>}</>;
 }

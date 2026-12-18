@@ -6,6 +6,7 @@ export type AuthStep =
   | "vistaid"
   | "mobileotp"
   | "google"
+  | "apple"
   | "emailauth"
   | "emailotp"
   | "recover"
@@ -19,6 +20,8 @@ export type AuthStep =
   | "orgworkspace";
 
 export type AuthIntent = "login" | "signup";
+
+export type SignupAccountType = "individual" | "organization";
 
 export type ExploreDestination = "" | "individual" | "organization";
 
@@ -107,6 +110,8 @@ export interface ProfileData {
 export interface OrganizationData {
   company: string;
   type: string;
+  /** What the organization is, when `type` is "Other". */
+  otherType?: string;
   industry: string;
   city: string;
   size: string;

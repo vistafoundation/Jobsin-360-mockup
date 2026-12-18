@@ -2,6 +2,9 @@
 
 import React, { useState } from "react";
 import { PORTFOLIO_ADDONS } from "@/lib/portfolio-addons";
+import { SidebarIcon, type SidebarIconName } from "@/components/sidebar/icons";
+import { RailTooltip } from "@/components/sidebar/RailTooltip";
+import { useSidebarState } from "@/components/sidebar/useSidebarState";
 import type {
   DashboardSection,
   PortfolioAddon,
@@ -189,8 +192,9 @@ interface DashboardShellProps {
   onSelectSection: (section: DashboardSection) => void;
   onManageCredits: () => void;
   onSignOut: () => void;
-  organizationMenu: (close: () => void) => React.ReactNode;
-  workspace?: { name: string; menu: (close: () => void) => React.ReactNode };
+  /** Organization entry in the sidebar. `rail` is true when the sidebar is collapsed to icons. */
+  organizationMenu: (close: () => void, rail: boolean) => React.ReactNode;
+  workspace?: { name: string; menu: (close: () => void, rail: boolean) => React.ReactNode };
   unreadNotifications: number;
   children: React.ReactNode;
 }
@@ -216,6 +220,8 @@ export function DashboardShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
+  // Collapsed icon rail (laptops and desktops only); the choice is remembered per browser.
+  const { rail, toggle: toggleSidebar } = useSidebarState();
 
   const sidebarTheme = getSidebarThemeTokens(
     portfolioAddon,
@@ -233,9 +239,41 @@ export function DashboardShell({
 
   function navBtnClass(section: DashboardSection) {
     const isActive = activeSection === section;
-    return `flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2.5 text-left text-sm transition-colors ${
-      isActive ? sidebarTheme.activeNavClass : sidebarTheme.inactiveNavClass
-    }`;
+    return `flex w-full cursor-pointer items-center rounded-[10px] text-left text-sm transition-colors ${
+      rail ? "h-11 justify-center px-0" : "justify-between px-3 py-2.5"
+    } ${isActive ? sidebarTheme.activeNavClass : sidebarTheme.inactiveNavClass}`;
+  }
+
+  /** One sidebar link: icon + label (label becomes a tooltip in the collapsed rail). */
+  function navItem(section: DashboardSection, label: string, icon: SidebarIconName, badge = 0) {
+    return (
+      <RailTooltip label={badge > 0 ? `${label} (${badge})` : label} enabled={rail}>
+        <button
+          type="button"
+          onClick={() => handleNavClick(section)}
+          className={navBtnClass(section)}
+          aria-label={rail ? label : undefined}
+          aria-current={activeSection === section ? "page" : undefined}
+        >
+          <span className={`relative flex items-center ${rail ? "" : "gap-2.5"}`}>
+            <SidebarIcon name={icon} />
+            {!rail && <span>{label}</span>}
+            {rail && badge > 0 && <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-[#3DDC97]" aria-hidden="true" />}
+          </span>
+          {!rail && badge > 0 && (
+            <span className="rounded-full bg-[#3DDC97] px-1.5 text-[11px] font-bold leading-[18px] text-[#0F3533]">{badge}</span>
+          )}
+        </button>
+      </RailTooltip>
+    );
+  }
+
+  function sectionLabel(text: string) {
+    return rail ? (
+      <hr className="mx-2 mb-2 border-white/10" aria-hidden="true" />
+    ) : (
+      <div className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}>{text}</div>
+    );
   }
 
   function handleNavClick(section: DashboardSection) {
@@ -245,25 +283,38 @@ export function DashboardShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#eef3f2] text-[#183638] lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      {/* Persistent Left Sidebar (matches active portfolio template/theme/domain) */}
+    <div
+      className={`min-h-screen bg-[#eef3f2] text-[#183638] lg:grid lg:transition-[grid-template-columns] lg:duration-200 ${
+        rail ? "lg:grid-cols-[76px_minmax(0,1fr)]" : "lg:grid-cols-[248px_minmax(0,1fr)]"
+      }`}
+    >
+      {/* Persistent Left Sidebar (matches active portfolio template/theme/domain).
+          Phones/tablets: slide-in drawer. Laptops/desktops: open (248px) or collapsed icon rail (76px). */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col justify-between overflow-y-auto px-4 py-5 text-white transition-all duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${sidebarTheme.asideClass} ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col justify-between overflow-y-auto overflow-x-hidden py-5 text-white transition-all duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          rail ? "px-4 lg:w-[76px] lg:px-3" : "px-4"
+        } ${sidebarTheme.asideClass} ${
           mobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
         <div>
           {/* Brand Header */}
-          <div className="flex items-center justify-between px-1">
-            <div>
-              <div className="text-[22px] font-extrabold tracking-tight">
-                JOBSIN
-                <span className={sidebarTheme.brandAccentClass}>-360°</span>
+          <div className={`flex items-center px-1 ${rail ? "justify-center" : "justify-between"}`}>
+            {rail ? (
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-lg font-extrabold" aria-label="JOBSIN-360°">
+                J<span className={sidebarTheme.brandAccentClass}>°</span>
               </div>
-              <div className={`text-[11px] ${sidebarTheme.subtitleClass}`}>
-                Learn | Grow | Connect
+            ) : (
+              <div>
+                <div className="text-[22px] font-extrabold tracking-tight">
+                  JOBSIN
+                  <span className={sidebarTheme.brandAccentClass}>-360°</span>
+                </div>
+                <div className={`text-[11px] ${sidebarTheme.subtitleClass}`}>
+                  Learn | Grow | Connect
+                </div>
               </div>
-            </div>
+            )}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
@@ -274,8 +325,32 @@ export function DashboardShell({
             </button>
           </div>
 
-          {workspace ? workspace.menu(() => setMobileMenuOpen(false)) : <>
+          {workspace ? workspace.menu(() => setMobileMenuOpen(false), rail) : <>
           {/* Top User Card — clicking "Your Profile" opens Profile Updation (Image 2) */}
+          {rail ? (
+            <div className="mt-5 flex justify-center">
+              <RailTooltip label={`${profile.fullName || "Your profile"} · Your profile`} enabled>
+                <button
+                  type="button"
+                  onClick={() => handleNavClick("update-profile")}
+                  aria-label="Open your profile"
+                  className="cursor-pointer rounded-full border-0 bg-transparent p-0"
+                >
+                  {profile.photoDataUrl ? (
+                    <img
+                      src={profile.photoDataUrl}
+                      alt=""
+                      className={`h-11 w-11 rounded-full border-2 object-cover ${sidebarTheme.avatarBorderClass}`}
+                    />
+                  ) : (
+                    <span className={`flex h-11 w-11 items-center justify-center rounded-full border-2 text-sm font-bold ${sidebarTheme.avatarBorderClass} ${sidebarTheme.avatarBgClass}`}>
+                      {initials || "U"}
+                    </span>
+                  )}
+                </button>
+              </RailTooltip>
+            </div>
+          ) : (
           <div className="mt-5 rounded-2xl border border-white/15 bg-white/5 p-3">
             <button
               type="button"
@@ -316,152 +391,74 @@ export function DashboardShell({
               <button
                 type="button"
                 onClick={() => handleNavClick("settings")}
-                className="cursor-pointer rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white"
+                className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white"
               >
+                <SidebarIcon name="settings" size={15} />
                 Settings
               </button>
               <span className="text-white/25">|</span>
               <button
                 type="button"
                 onClick={onSignOut}
-                className="cursor-pointer rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white"
+                className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white"
               >
+                <SidebarIcon name="logout" size={15} />
                 Log out
               </button>
             </div>
           </div>
+          )}
 
           {/* Primary My Profile (Portfolio) */}
-          <div className="mt-4">
-            <button
-              type="button"
-              onClick={() => handleNavClick("my-profile")}
-              className={navBtnClass("my-profile")}
-            >
-              <span className="flex items-center gap-2.5">
-                <span aria-hidden="true"></span>
-                <span>My Profile</span>
-              </span>
-            </button>
-          </div>
+          <div className="mt-4">{navItem("my-profile", "My Profile", "profile")}</div>
 
           {/* PERSONAL SPACE */}
           <div className="mt-5">
-            <div
-              className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}
-            >
-              PERSONAL SPACE
-            </div>
+            {sectionLabel("PERSONAL SPACE")}
             <div className="space-y-0.5">
-              <button
-                type="button"
-                onClick={() => handleNavClick("my-courses")}
-                className={navBtnClass("my-courses")}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true"></span>
-                  <span>My Courses</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick("find-a-job")}
-                className={navBtnClass("find-a-job")}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true"></span>
-                  <span>Find a Job</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick("hire-talent")}
-                className={navBtnClass("hire-talent")}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true"></span>
-                  <span>Hire Talent</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick("my-inbox")}
-                className={navBtnClass("my-inbox")}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true"></span>
-                  <span>My Inbox</span>
-                </span>
-              </button>
+              {navItem("my-courses", "My Courses", "courses")}
+              {navItem("find-a-job", "Find a Job", "job")}
+              {navItem("hire-talent", "Hire Talent", "talent")}
+              {navItem("my-inbox", "My Inbox", "inbox")}
             </div>
           </div>
 
           {/* PROFESSIONAL SPACE */}
           <div className="mt-5">
-            <div
-              className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}
-            >
-              PROFESSIONAL SPACE
-            </div>
-            <button
-              type="button"
-              onClick={() => handleNavClick("my-organization")}
-              className={navBtnClass("my-organization")}
-            >
-              <span className="flex items-center gap-2.5">
-                <span aria-hidden="true"></span>
-                <span>My Organization</span>
-              </span>
-            </button>
-            {organizationMenu(() => setMobileMenuOpen(false))}
+            {sectionLabel("PROFESSIONAL SPACE")}
+            {/* The organization entry (Create organization / My Organization dropdown) comes from organizationMenu. */}
+            {organizationMenu(() => setMobileMenuOpen(false), rail)}
           </div>
 
           {/* MY SPACE */}
           <div className="mt-5">
-            <div
-              className={`mb-1.5 px-3 text-[10px] font-bold tracking-[0.14em] ${sidebarTheme.sectionLabelClass}`}
-            >
-              MY SPACE
-            </div>
+            {sectionLabel("MY SPACE")}
             <div className="space-y-0.5">
-              <button
-                type="button"
-                onClick={() => handleNavClick("notifications")}
-                className={navBtnClass("notifications")}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true"></span>
-                  <span>Notifications{unreadNotifications > 0 ? " (" + unreadNotifications + ")" : ""}</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick("my-activity")}
-                className={navBtnClass("my-activity")}
-              >
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true"></span>
-                  <span>My Activity</span>
-                </span>
-              </button>
+              {navItem("notifications", "Notifications", "bell", unreadNotifications)}
+              {navItem("my-activity", "My Activity", "activity")}
             </div>
           </div>
           </>}
         </div>
 
-        {/* Bottom Help & Support */}
-        {!workspace && <div className="mt-6 border-t border-white/10 pt-3">
-          <button
-            type="button"
-            onClick={() => handleNavClick("help-support")}
-            className={navBtnClass("help-support")}
-          >
-            <span className="flex items-center gap-2.5">
-              <span aria-hidden="true"></span>
-              <span>Help &amp; Support</span>
-            </span>
-          </button>
-        </div>}
+        {/* Bottom: Help & Support, and Collapse / Expand (laptops and desktops only) */}
+        <div className="mt-6 space-y-0.5 border-t border-white/10 pt-3">
+          {!workspace && navItem("help-support", "Help & Support", "help")}
+          <RailTooltip label="Expand sidebar" enabled={rail}>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!rail}
+              className={`hidden w-full cursor-pointer items-center rounded-[10px] text-left text-sm lg:flex ${sidebarTheme.inactiveNavClass} ${
+                rail ? "h-11 justify-center" : "gap-2.5 px-3 py-2.5"
+              }`}
+            >
+              <SidebarIcon name={rail ? "expand" : "collapse"} />
+              {!rail && <span>Collapse sidebar</span>}
+            </button>
+          </RailTooltip>
+        </div>
       </aside>
 
       {/* Mobile Sidebar Backdrop */}

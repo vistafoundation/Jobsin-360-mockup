@@ -3,13 +3,20 @@
 import React from "react";
 import { COUNTRY_CODES } from "@/lib/demo-auth";
 import type { CountryCode } from "@/types/auth";
+import { ChevronDownIcon } from "./icons";
+
+const COUNTRY_LABELS: Record<CountryCode, string> = {
+  "+91": "IN",
+  "+1": "US",
+  "+44": "UK",
+  "+971": "AE",
+};
 
 interface PhoneInputProps {
   id: string;
   name?: string;
   country: CountryCode;
   mobile: string;
-  compact?: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   onCountryChange: (country: CountryCode) => void;
   onMobileChange: (mobile: string) => void;
@@ -21,7 +28,6 @@ export function PhoneInput({
   name = "mobile",
   country,
   mobile,
-  compact = false,
   inputRef,
   onCountryChange,
   onMobileChange,
@@ -29,12 +35,11 @@ export function PhoneInput({
 }: PhoneInputProps) {
   return (
     <div className="flex gap-2">
-      <div className="relative flex flex-[0_0_90px] items-center justify-between rounded-[9px] border border-[#cbdad7] bg-white px-3 text-[#183638] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#176b5b]">
-        <span aria-hidden="true">{country}</span>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none h-1.5 w-1.5 -translate-y-0.5 rotate-45 border-b-[1.5px] border-r-[1.5px] border-current"
-        />
+      <div className="relative flex h-(--auth-control) shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-[#E1E7E3] bg-white px-3 text-sm font-semibold text-[#13201C] focus-within:border-[#1F6F52] focus-within:shadow-[0_0_0_4px_rgba(31,111,82,0.12)]">
+        <span aria-hidden="true">
+          {COUNTRY_LABELS[country]} {country}
+        </span>
+        <ChevronDownIcon />
         <select
           name="country"
           aria-label="Country code"
@@ -44,7 +49,7 @@ export function PhoneInput({
         >
           {COUNTRY_CODES.map((code) => (
             <option key={code} value={code}>
-              {code}
+              {COUNTRY_LABELS[code]} {code}
             </option>
           ))}
         </select>
@@ -66,9 +71,7 @@ export function PhoneInput({
             onEnter();
           }
         }}
-        className={`w-full min-w-0 rounded-[9px] border border-[#cbdad7] bg-white text-[#183638] focus:border-[#176b5b] focus:outline-none ${
-          compact ? "min-h-[44px] px-3 py-[9px]" : "p-3"
-        }`}
+        className="h-(--auth-control) w-full min-w-0 rounded-xl border-[1.5px] border-[#E1E7E3] bg-white px-4 text-[15px] text-[#13201C] placeholder:text-[#6B7873] focus:border-[#1F6F52] focus:shadow-[0_0_0_4px_rgba(31,111,82,0.12)] focus:outline-none"
       />
     </div>
   );

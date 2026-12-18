@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { AuthenticatedDashboard } from "@/components/AuthenticatedDashboard";
-import { AuthShell } from "@/components/AuthShell";
 import {
   EmailAuthView,
   EmailEntryView,
@@ -14,7 +13,7 @@ import {
   VistaIdPasswordView,
 } from "@/components/AuthSubViews";
 import { ExploreDialog } from "@/components/ExploreDialog";
-import { LoginView } from "@/components/LoginView";
+import { AuthShell, LoginView, SignupView } from "@/features/auth";
 import {
   AccountTypeView,
   OrgStep1View,
@@ -22,7 +21,6 @@ import {
   OrgStep3View,
   ProfileSetupView,
 } from "@/components/OnboardingAndPreview";
-import { SignupView } from "@/components/SignupView";
 import {
   clearDemoSession,
   DEMO_ORG,
@@ -46,6 +44,7 @@ import type {
   CountryCode,
   DemoAccount,
   ExploreDestination,
+  SignupAccountType,
 } from "@/types/auth";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -55,6 +54,7 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
   const [step, setStep] = useState<AuthStep>("login");
   const historyRef = useRef<AuthStep[]>([]);
   const [authIntent, setAuthIntent] = useState<AuthIntent>("login");
+  const [signupType, setSignupType] = useState<SignupAccountType>("individual");
   const [account, setAccount] = useState<DemoAccount>({ country: "+91" });
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
@@ -130,6 +130,7 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
     setWelcomeMessage("");
     setVerifiedAccount(null);
     setAuthIntent("login");
+    setSignupType("individual");
     setOtp("");
     setError("");
     setAccount({ country: "+91" });
@@ -175,16 +176,6 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
       ...DEMO_ORG,
     };
     go("orgworkspace", previewAcct);
-  }
-
-  function handleExplore(destination: "individual" | "organization") {
-    const existing = getActiveSessionAccount();
-    if (existing) {
-      openExplore(destination, existing);
-      return;
-    }
-    setPendingExplore(destination);
-    setExploreDialogOpen(true);
   }
 
   function handleConfirmExploreSignIn() {
@@ -258,7 +249,15 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
       saveAccountRecord(newAccount);
       startDemoSession(key);
       refreshSessionBadge();
-      go("type", newAccount);
+      // The account type was chosen on the Sign up page, so skip the
+      // "How would you like to get started?" step and go straight on.
+      if (signupType === "organization") {
+        go("org1", organizationDraft(newAccount));
+        // Back from organization setup offers the choice again instead of the OTP screen.
+        historyRef.current = [...historyRef.current.slice(0, -1), "type"];
+      } else {
+        go("profile", newAccount);
+      }
       return;
     }
 
@@ -292,14 +291,14 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
   function handleVistaIdPasswordSubmit(vistaUserId: string, password: string) {
     const trimmedId = vistaUserId.trim();
     if (!trimmedId) {
-      setError("Enter your Vista's User ID.");
+      setError("Enter your Vistas ID.");
       return;
     }
     const key = keyForMethod("vista", country, mobile, trimmedId);
     const existing = getAccountByKey(key);
     if (password !== DEMO_PASSWORD || !existing || existing.otpOnly) {
       setError(
-        "Vista's User ID or password is incorrect. Try the demo credentials below."
+        "Vistas ID or password is incorrect. Try the demo credentials below."
       );
       return;
     }
@@ -371,11 +370,8 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
     setAccount((prev) => ({ ...prev, ...patch }));
   }
 
-  function startNewOrg() {
-    const base = account.previewOrganization
-      ? getActiveSessionAccount() || { country: "+91" as CountryCode }
-      : { ...account };
-    const cleaned: DemoAccount = {
+  function organizationDraft(base: DemoAccount): DemoAccount {
+    return {
       ...base,
       company: "",
       type: "",
@@ -390,7 +386,13 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
       activeOrg: null,
       previewOrganization: false,
     };
-    go("org1", cleaned);
+  }
+
+  function startNewOrg() {
+    const base = account.previewOrganization
+      ? getActiveSessionAccount() || { country: "+91" as CountryCode }
+      : { ...account };
+    go("org1", organizationDraft(base));
   }
 
   function createOrganization() {
@@ -451,13 +453,19 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
     { title: string; subtitle: string; progress?: number }
   > = {
     login: {
-      title: "Log in",
+      title: "Welcome back",
       subtitle: "Sign in to your existing JOBSIN-360 account.",
     },
-    signup: {
-      title: "Sign up",
-      subtitle: "Create a new JOBSIN-360 account.",
-    },
+    signup:
+      signupType === "organization"
+        ? {
+            title: "Create your organization account",
+            subtitle: "Hire talent and upskill your team, all from one workspace.",
+          }
+        : {
+            title: "Create your account",
+            subtitle: "Start learning, build your profile and get hired.",
+          },
     emailentry: {
       title:
         authIntent === "signup"
@@ -471,8 +479,8 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
         "Choose one of your active sessions to end before logging in on this device.",
     },
     vistaid: {
-      title: "Sign in with Vista's User ID",
-      subtitle: "Use your Vista's User ID and password to continue.",
+      title: "Sign in with Vistas ID",
+      subtitle: "Use your Vistas ID and password to continue.",
     },
     mobileotp: {
       title: "Enter your OTP",
@@ -481,6 +489,10 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
     google: {
       title: "Continue with Google",
       subtitle: "Simulated Google account selection.",
+    },
+    apple: {
+      title: "Continue with Apple",
+      subtitle: "Simulated Apple account selection.",
     },
     emailauth: {
       title: "Continue with email",
@@ -532,8 +544,9 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
         subtitle={currentMeta.subtitle}
         error={error}
         progressStep={currentMeta.progress}
-        isLoginLayout={step === "login"}
-        onReset={reset}
+        activeTab={step === "login" || step === "signup" ? step : undefined}
+        onTabChange={(tab) => openAuth(tab)}
+        wide={["type", "profile", "org1", "org2", "org3"].includes(step)}
       >
         {step === "login" && (
           <LoginView
@@ -548,7 +561,6 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
             onSubmitMobileOtp={handleSubmitMobileOtp}
             onNavigate={(s) => go(s)}
             onOpenSignup={() => openAuth("signup")}
-            onExplore={handleExplore}
             onCancelExplore={handleCancelExplore}
             onSignOut={reset}
           />
@@ -558,9 +570,13 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
           <SignupView
             country={country}
             mobile={mobile}
+            accountType={signupType}
+            onAccountTypeChange={setSignupType}
             onCountryChange={(c) => updateAccount({ country: c })}
             onMobileChange={(m) => updateAccount({ mobile: m })}
             onSubmitMobileOtp={handleSubmitMobileOtp}
+            onGoogle={() => go("google")}
+            onApple={() => go("apple")}
             onGoEmailEntry={() => go("emailentry")}
             onOpenLogin={() => openAuth("login")}
           />
@@ -620,6 +636,16 @@ export function JobsinAuthApp({ returnToIndividual = false, initialOrganization,
         {step === "google" && (
           <SocialAuthView
             provider="google"
+            onSelectAccount={() =>
+              finishAuth("google", "demo@example.com", "Demo User")
+            }
+            onCancel={back}
+          />
+        )}
+
+        {step === "apple" && (
+          <SocialAuthView
+            provider="apple"
             onSelectAccount={() =>
               finishAuth("google", "demo@example.com", "Demo User")
             }
