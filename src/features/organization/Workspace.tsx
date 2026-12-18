@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { DemoAccount } from "@/types/auth";
 import { Reports } from "./Reports";
 import { MemberRequests } from "./MemberRequests";
+import { JoinCodeCard } from "./JoinCodeCard";
 import { HireTalentPage } from "@/features/hire-talent";
 import { InboxView } from "@/features/inbox";
 import { canReview, workspaceIdentity, type Company } from "./model";
@@ -64,7 +65,7 @@ export function Workspace({ org, account, data, tab, select, verify, update }: P
             <div className={s.row} key={index}>{item.slice(item.indexOf("|") + 1)}</div>)}
           {(!owner || !data.activity.length) && <p>Open a tool in the sidebar to see your work.</p>}
         </>}
-        {page === "People" && <><h2>People</h2>{!members.length && <p>Invite a team member from Member requests to get started.</p>}{members.map(item =>
+        {page === "People" && <><h2>People</h2>{owner && canReview(org.id) && <JoinCodeCard id={org.id} />}{!members.length && <p>Invite a team member from Member requests to get started.</p>}{members.map(item =>
           <div className={s.row} key={item.id}><b>{item.name}</b><span className={s.badge}>{item.role}</span></div>)}</>}
         {page === "Member requests" && owner && (canReview(org.id) ? <MemberRequests id={org.id} /> :
           <><h2>Member requests</h2><p>This company has no incoming requests. To try sending invitations and reviewing requests, use a directory company in the demo Owner account.</p></>)}
@@ -211,4 +212,4 @@ export function Workspace({ org, account, data, tab, select, verify, update }: P
       </section>
     </>}
   </>;
-}
+}

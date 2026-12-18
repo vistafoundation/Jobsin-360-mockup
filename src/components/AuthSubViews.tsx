@@ -6,6 +6,7 @@ import {
   DEMO_VISTA_USER_ID,
 } from "@/lib/demo-auth";
 import { useState } from "react";
+import { AppleIcon, GoogleIcon } from "@/features/auth";
 
 export function VistaIdPasswordView({
   onSubmit,
@@ -31,7 +32,7 @@ export function VistaIdPasswordView({
         htmlFor="vistaUserId"
         className="mb-[5px] mt-[14px] block font-semibold text-[#183638]"
       >
-        Vista&apos;s User ID
+        Vistas ID
       </label>
       <input
         id="vistaUserId"
@@ -40,7 +41,7 @@ export function VistaIdPasswordView({
         autoComplete="off"
         readOnly={!fieldsReady}
         onFocus={() => setFieldsReady(true)}
-        placeholder="Enter your Vista's User ID"
+        placeholder="Enter your Vistas ID"
         value={vistaUserId}
         onChange={(e) => setVistaUserId(e.target.value)}
         className="w-full rounded-[9px] border border-[#cbdad7] bg-white p-3 text-[#183638] focus:border-[#176b5b] focus:outline-none"
@@ -82,7 +83,7 @@ export function VistaIdPasswordView({
 
       <p className="mt-2">
         <small className="block leading-[1.6] text-[#657d7b]">
-          Demo account · User ID <b>{DEMO_VISTA_USER_ID}</b> · Password{" "}
+          Demo account · Vistas ID <b>{DEMO_VISTA_USER_ID}</b> · Password{" "}
           <b>{DEMO_PASSWORD}</b>
         </small>
       </p>
@@ -317,21 +318,23 @@ export function EmailAuthView({
 }
 
 export function SocialAuthView({
+  provider,
   onSelectAccount,
   onCancel,
 }: {
-  provider: "google";
+  provider: "google" | "apple";
   onSelectAccount: () => void;
   onCancel: () => void;
 }) {
+  const providerName = provider === "apple" ? "Apple" : "Google";
   return (
     <div className="mx-auto max-w-[420px]">
       <button
         type="button"
         onClick={onSelectAccount}
-        className="my-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#cbdad7] bg-white px-[18px] py-[13px] text-[#183638] transition-colors hover:border-[#176b5b]"
+        className="my-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#E1E7E3] bg-white px-[18px] py-[13px] text-[#13201C] transition-colors hover:border-[#1F6F52]"
       >
-        <b className="text-[20px] leading-none text-[#4285f4]">G</b>
+        {provider === "apple" ? <AppleIcon /> : <GoogleIcon />}
         <span>Demo User · demo@example.com</span>
       </button>
 
@@ -345,7 +348,7 @@ export function SocialAuthView({
 
       <p className="mt-2">
         <small className="block leading-[1.6] text-[#657d7b]">
-          No Google account is accessed.
+          No {providerName} account is accessed.
         </small>
       </p>
     </div>

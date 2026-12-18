@@ -1,0 +1,52 @@
+/* Motion for the 360° emblem: the coloured ring flows round, water ripples in the lower half. */
+
+.ringFlow {
+  transform-origin: 75px 75px;
+  animation: ring-flow 18s linear infinite;
+}
+
+.waveFront {
+  animation: wave-slide 5s linear infinite;
+}
+
+.waveBack {
+  animation: wave-slide 8s linear infinite reverse;
+}
+
+.waterLevel {
+  animation: water-bob 4s ease-in-out infinite;
+}
+
+@keyframes ring-flow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wave-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-75px);
+  }
+}
+
+@keyframes water-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringFlow,
+  .waveFront,
+  .waveBack,
+  .waterLevel {
+    animation: none;
+  }
+}

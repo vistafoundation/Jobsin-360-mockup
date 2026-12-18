@@ -16,7 +16,9 @@ import { NotificationsView, noticeScope, useRecruitmentNoticeSync, type NoticeCo
 import { loadMyProfile, saveMyProfile, savedProfilePrefill, withFindJobEdits, type StoredProfile } from "@/features/profile-sync";
 import { OrganizationExitDialog } from "@/features/organization/OrganizationExitDialog";
 import Organization from "@/features/organization/Organization";
-import { companies, exitOrganization, organizationExitAction, readRecords, workspaceIdentity } from "@/features/organization/model";
+import { companies, exitOrganization, organizationExitAction, pendingInvitations, readRecords, workspaceIdentity } from "@/features/organization/model";
+import { CREATE_ORGANIZATION_PANEL, OrganizationMenu } from "@/features/organization/OrganizationMenu";
+import { WorkspaceSidebar } from "@/features/organization/WorkspaceSidebar";
 import { noticesChanged, readNotices, type Notice } from "@/features/organization/notifications";
 import orgStyles from "@/features/organization/organization.module.css";
 import { notifyWorkspace, watchWorkspace, workspaceTools } from "@/features/organization/workspace-data";
@@ -31,7 +33,6 @@ import type {
   ProfileData,
   ResumeTemplate,
 } from "@/types/profile";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -100,12 +101,17 @@ export function AuthenticatedDashboard({
   const [notices, setNotices] = useState<Notice[]>([]);
   const [revision, setRevision] = useState(0);
   const [list, setList] = useState<ReturnType<typeof companies>>([]);
+  const [inviteCount, setInviteCount] = useState(0);
   useEffect(() => {
     function refresh() {
       const current = getActiveSessionAccount();
-      if (!current?.authkey) return setList([]);
-      try { setList(companies(current, readRecords(current.authkey))); }
-      catch { setList([]); }
+      if (!current?.authkey) { setInviteCount(0); return setList([]); }
+      try {
+        const records = readRecords(current.authkey);
+        setList(companies(current, records));
+        setInviteCount(pendingInvitations(current, records).length);
+      }
+      catch { setList([]); setInviteCount(0); }
     }
     refresh();
     const unsubscribe = watchWorkspace(refresh);
@@ -151,7 +157,6 @@ export function AuthenticatedDashboard({
     <NotificationsView accountKey={accountKey} notices={notices} contexts={noticeContexts}
       lockedScope={workspaceScope} onOpen={n => openNotice(n.url)} />
   </section></div></div> : <NotificationsView accountKey={accountKey} notices={notices} contexts={noticeContexts} onOpen={n => openNotice(n.url)} />;
-  const navItem = "block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-white/90 transition hover:bg-white/10 focus-visible:outline aria-[current=page]:bg-white/15 aria-[current=page]:font-semibold";
   function returnToDashboard() { setPanel(""); setSection("my-profile"); }
   const credits = useRecruitmentCreditSummary(accountKey, section === "hire-talent" && !panel && !initialOrganization);
 
@@ -162,31 +167,13 @@ export function AuthenticatedDashboard({
 
   return (
     <DashboardShell
-      organizationMenu={close => <>
-        <details><summary className={navItem}>My organization ▾</summary>
-          <div className="ml-3 border-l border-white/20 pl-1">
-            {list.map(org => <Link key={org.id} className={navItem} href={"/organization/" + encodeURIComponent(org.id)} onClick={close}>{org.name}</Link>)}
-            {!list.length && <p className="px-3 py-2 text-xs text-white/70">No organizations yet</p>}
-          </div>
-        </details>
-        {["Invitations", "Join organization", "Register organization"].map(action =>
-          <button key={action} className={navItem} onClick={() => { setPanel(action); close(); }}>{action}</button>)}
-      </>}
-      workspace={initialOrganization ? { name: current?.name ?? "Organization workspace", menu: close => <>
-        <div className="my-5 rounded-2xl border border-white/15 bg-white/5 p-3">
-          <b>{current?.name ?? "Organization workspace"}</b><p className="text-sm text-white/75">{current?.role}</p>
-          <Link className={navItem} href="/?space=individual" onClick={close}>← Switch to individual</Link>
-          <button type="button" className={navItem} onClick={onSignOut}>Log out</button>
-          {current && exitAction && <button type="button" className={navItem + " !text-red-200"}
-            onClick={() => setExitTarget({ id: current.id, name: current.name, action: exitAction })}>
-            {exitAction === "delete" ? "Delete organization" : "Leave organization"}
-          </button>}
-        </div>
-        {current && workspaceTools(current).map(tool =>
-          <button className={navItem} key={tool} aria-current={tab === tool ? "page" : undefined} onClick={() => { setTab(tool); close(); }}>
-            {tool}{tool === "Notifications" && workspacePending > 0 ? " (" + workspacePending + ")" : ""}
-          </button>)}
-      </> } : undefined}
+      organizationMenu={(close, rail) => <OrganizationMenu orgs={list} inviteCount={inviteCount} activePanel={panel} rail={rail}
+        onOpenCreate={() => { setPanel(CREATE_ORGANIZATION_PANEL); close(); }} close={close} />}
+      workspace={initialOrganization ? { name: current?.name ?? "Organization workspace", menu: (close, rail) =>
+        <WorkspaceSidebar name={current?.name ?? "Organization workspace"} org={current} rail={rail} close={close}
+          tools={current ? workspaceTools(current) : []} tab={tab} notifications={workspacePending}
+          exitAction={current ? exitAction : null} onSelect={setTab} onSignOut={onSignOut}
+          onExit={() => { if (current && exitAction) setExitTarget({ id: current.id, name: current.name, action: exitAction }); }} /> } : undefined}
       unreadNotifications={pendingNotices}
       activeSection={section}
       profile={profile}
@@ -223,7 +210,7 @@ export function AuthenticatedDashboard({
           router.replace("/?space=individual");
         }} />}
       {((current && tab === "Notifications") || (!initialOrganization && !panel && section === "notifications")) ? noticesView : initialOrganization || panel ? <Organization key={initialOrganization ?? panel} id={initialOrganization} panel={panel} tab={tab}
-        onBack={returnToDashboard} onSelect={setTab} onChanged={() => setRevision(value => value + 1)} /> :
+        onBack={returnToDashboard} onOpenPanel={setPanel} onSelect={setTab} onChanged={() => setRevision(value => value + 1)} /> :
       section === "my-inbox" ? <InboxView accountKey={accountKey} /> : <>
       {section === "my-profile" && (
         <PortfolioView

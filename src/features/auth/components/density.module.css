@@ -1,0 +1,57 @@
+/*
+ * Form density for the auth screens. Sizes are CSS variables so the whole form
+ * tightens together on short laptop screens (or with browser zoom) and the
+ * login / sign-up forms stay on one screen without scrolling.
+ */
+.density {
+  --auth-control: 48px; /* inputs, outline buttons, social buttons */
+  --auth-cta: 50px; /* primary button */
+  --auth-tab: 42px;
+  --auth-gap: 18px; /* space between form groups */
+  --auth-gap-sm: 12px;
+  --auth-title: 26px;
+  --auth-pad-y: 28px;
+}
+
+@media (min-width: 640px) {
+  .density {
+    --auth-title: 30px;
+    --auth-pad-y: 40px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .density {
+    --auth-pad-y: clamp(20px, 4vh, 40px);
+  }
+}
+
+/* Laptops with short screens or zoomed-in browsers */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .density {
+    --auth-control: 42px;
+    --auth-cta: 44px;
+    --auth-tab: 36px;
+    --auth-gap: 12px;
+    --auth-gap-sm: 8px;
+    --auth-title: 24px;
+    --auth-pad-y: 16px;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 600px) {
+  .density {
+    --auth-control: 38px;
+    --auth-cta: 40px;
+    --auth-tab: 32px;
+    --auth-gap: 10px;
+    --auth-gap-sm: 6px;
+    --auth-title: 22px;
+    --auth-pad-y: 12px;
+  }
+
+  /* Secondary helper text that can go when space is very tight */
+  .optional {
+    display: none;
+  }
+}

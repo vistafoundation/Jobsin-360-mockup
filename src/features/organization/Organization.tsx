@@ -4,21 +4,26 @@ import { useEffect, useState } from "react";
 
 import { getActiveSessionAccount, saveAccountRecord } from "@/lib/demo-auth";
 import type { DemoAccount } from "@/types/auth";
-import { companies, organizationDirectory, registerDemoListing, invitations, requestMembership, previewSampleApproval, respondToInvitation, workspaceIdentity, readRecords, writeRecords, type Records } from "./model";
+import { companies, organizationDirectory, registerDemoListing, invitations, requestMembership, previewSampleApproval, respondToInvitation, workspaceIdentity, readRecords, writeRecords, type Records,
+  pendingInvitations, expiredInvitations, inviteDetails, requestMembershipByCode, withdrawRequest } from "./model";
 import { loadWorkspace, notifyWorkspace, watchWorkspace, writeWorkspace } from "./workspace-data";
 import { deliverWorkspaceNotices, recordChanges } from "./workspace-events";
 import { Workspace } from "./Workspace";
 import { Registration } from "./Registration";
+import { CreateOrganization, PANELS } from "./CreateOrganization";
+import { JoinOrganization, type JoinListing } from "./JoinOrganization";
+import { Invitations, type HistoryItem } from "./Invitations";
 import s from "./organization.module.css";
 
-export default function Organization({ id, panel, tab, onBack, onChanged, onSelect }: {
+export default function Organization({ id, panel, tab, onBack, onChanged, onSelect, onOpenPanel }: {
   id?: string; panel: string; tab: string; onBack: () => void; onChanged: () => void; onSelect: (tab: string) => void;
+  /** Opens another organization page (Create organization, Register, Join, Invitations). */
+  onOpenPanel?: (panel: string) => void;
 }) {
   const [account, setAccount] = useState<DemoAccount | null>(null);
   const [records, setRecords] = useState<Records | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   useEffect(() => {
     function refresh() {
       const a = getActiveSessionAccount();
@@ -42,8 +47,10 @@ export default function Organization({ id, panel, tab, onBack, onChanged, onSele
       notifyWorkspace();
       onChanged();
       setError("");
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Please try again.");
+      return false;
     }
   }
   const list = account && records ? companies(account, records) : [];
@@ -57,7 +64,66 @@ export default function Organization({ id, panel, tab, onBack, onChanged, onSele
       if (registerDemoListing({ id: ownerId, name: ownerName, city: ownerCity, role: "Founder / Owner", pending: false }, ownerKey)) notifyWorkspace();
     }
   }, [ownerId, ownerName, ownerCity, ownerKey]);
-  const invites = account && records ? invitations(records).filter(o => !records.decisions[o.id] && !list.some(company => company.id === o.id)) : [];
+  const open = (target: string) => { setError(""); (onOpenPanel ?? (() => undefined))(target); };
+  const pages: string[] = Object.values(PANELS);
+  if (!id && pages.includes(panel) && ready && account && records) {
+    const directory = organizationDirectory();
+    const memberIds = new Set(list.map(org => org.id));
+    const received = pendingInvitations(account, records).map(org => ({
+      id: org.id, name: org.name, city: org.city, role: org.role, sample: org.sample, meta: inviteDetails(records, org.id),
+    }));
+    const isOpenRequest = (requestId: string) => records.requests.includes(requestId) && !records.approvals?.[requestId] && !memberIds.has(requestId);
+    const sent = directory.filter(org => isOpenRequest(org.id)).map(org => ({ id: org.id, name: org.name, city: org.city }));
+    const history: HistoryItem[] = [
+      ...invitations(records).filter(org => records.decisions[org.id]).map(org => ({
+        id: org.id, name: org.name, detail: org.role,
+        status: records.decisions[org.id] === "accepted" ? "Accepted" as const : "Declined" as const,
+        date: inviteDetails(records, org.id)?.sentAt,
+      })),
+      ...expiredInvitations(account, records).map(org => ({
+        id: org.id, name: org.name, detail: org.role, status: "Expired" as const, date: inviteDetails(records, org.id)?.expiresAt,
+      })),
+      ...Object.entries(records.approvals ?? {}).flatMap(([orgId, decision]) => {
+        const org = directory.find(entry => entry.id === orgId);
+        return org ? [{
+          id: org.id, name: org.name, detail: decision.status === "approved" ? "Join request · " + decision.role : "Join request",
+          status: decision.status === "approved" ? "Approved" as const : "Declined" as const,
+        }] : [];
+      }),
+    ];
+    const listings: JoinListing[] = directory.filter(org => org.owner !== account.authkey).map(org => {
+      const member = list.find(entry => entry.id === org.id);
+      const declined = records.approvals?.[org.id]?.status === "declined";
+      const status: JoinListing["status"] = member ? "member" : declined ? "declined" : records.requests.includes(org.id) ? "pending" : "none";
+      return { id: org.id, name: org.name, city: org.city, sample: org.sample, memberRole: member?.role, status };
+    });
+    const errorBar = error ? <p role="alert" className="m-0 bg-[#FDECEC] px-5 py-3 text-sm font-medium text-[#8E2424]">{error}</p> : null;
+
+    if (panel === PANELS.create) return <>{errorBar}<CreateOrganization onOpen={open}
+      invites={received.map(invite => ({ id: invite.id, name: invite.name, expiresAt: invite.meta?.expiresAt }))} /></>;
+
+    if (panel === PANELS.register) return <>{errorBar}<Registration onCancel={() => open(PANELS.create)} onOpenJoin={() => open(PANELS.join)} onSave={newOrg => {
+      const fresh = getActiveSessionAccount();
+      if (!fresh?.authkey || fresh.authkey !== account.authkey) { setError("Please sign in again."); return null; }
+      const next = { ...fresh, orgs: [...(fresh.orgs ?? []), newOrg] };
+      saveAccountRecord(next); setAccount(next); onChanged();
+      return "registered-" + (next.orgs.length - 1);
+    }} /></>;
+
+    if (panel === PANELS.join) return <>{errorBar}<JoinOrganization listings={listings}
+      onRequest={orgId => memberAction(() => requestMembership(orgId))}
+      onRequestByCode={code => { const company = requestMembershipByCode(code); notifyWorkspace(); onChanged(); setError(""); return company.name; }}
+      onWithdraw={orgId => memberAction(() => withdrawRequest(orgId))}
+      onPreviewApproval={orgId => memberAction(() => previewSampleApproval(orgId))}
+      onOpenCreate={() => open(PANELS.create)} onOpenRegister={() => open(PANELS.register)} /></>;
+
+    return <>{errorBar}<Invitations received={received} sent={sent} history={history}
+      memberOf={list.map(org => ({ id: org.id, name: org.name, role: org.pending ? "Pending verification" : org.role }))}
+      onAccept={inviteId => memberAction(() => respondToInvitation(inviteId, "accepted"))}
+      onDecline={inviteId => memberAction(() => respondToInvitation(inviteId, "declined"))}
+      onWithdraw={orgId => memberAction(() => withdrawRequest(orgId))}
+      onOpenCreate={() => open(PANELS.create)} onOpenJoin={() => open(PANELS.join)} onOpenRegister={() => open(PANELS.register)} /></>;
+  }
   return <main className={s.page}><div className={s.content}>
     {!id && <button className={s.secondary} onClick={onBack}>← Back to my dashboard</button>}
     {error && <p role="alert" className={s.message}>{error}</p>}
@@ -94,39 +160,6 @@ export default function Organization({ id, panel, tab, onBack, onChanged, onSele
         }
       }} /> :
       <section className={s.panel}><h2>Workspace unavailable</h2><Link href="/organization">Return to My organization</Link></section> :
-      <>
-        {notice && <p role="status" className={s.message}>{notice}</p>}
-        {panel && <section className={s.panel}>
-          {panel === "Invitations" && <><h2>Invitations</h2>{invites.length === 0 && <p>No pending invitations. Your sent requests are under Join organization.</p>}{invites.map(o => <div key={o.id} className={s.row}><div><b>{o.name}</b><small>{o.role} · {o.city}{o.sample ? " · Sample invitation" : ""}</small></div><div className={s.buttons}>{(["accepted","declined"] as const).map(d => <button key={d} className={d === "accepted" ? s.primary : s.secondary}
-          onClick={() => memberAction(() => respondToInvitation(o.id, d))}>{d === "accepted" ? "Accept" : "Decline"}</button>)}</div></div>)}
-          {list.filter(company => records.decisions[company.id] === "accepted").map(company =>
-            <div className={s.row} key={company.id}><div><b>{company.name}</b><small>Accepted · {company.role}</small></div>
-              <Link className={s.primary} href={"/organization/" + encodeURIComponent(company.id)}>Open workspace</Link></div>)}
-          </>}
-          {panel === "Join organization" && <><h2>Join organization</h2>
-            {organizationDirectory().filter(entry => entry.owner !== account.authkey).map(company => {
-              const member = list.find(entry => entry.id === company.id);
-              const declined = records.approvals?.[company.id]?.status === "declined";
-              const pending = records.requests.includes(company.id) && !declined;
-              return <div className={s.row} key={company.id}>
-                <div><b>{company.name}</b><small>{company.city}{company.sample ? " · Sample organization" : ""}</small></div>
-                <div className={s.buttons}>
-                  {member ? <Link className={s.secondary} href={"/organization/" + encodeURIComponent(company.id)}>Open workspace · {member.role}</Link> :
-                    <button className={s.secondary} disabled={pending || declined}
-                      onClick={() => memberAction(() => requestMembership(company.id))}>{declined ? "Request declined" : pending ? "Request pending" : "Request to join"}</button>}
-                  {company.sample && pending && !member && <button className={s.secondary}
-                    onClick={() => memberAction(() => previewSampleApproval(company.id))}>Preview sample approval</button>}
-                </div>
-              </div>;
-            })}
-          </>}
-          {panel === "Register organization" && !notice && <Registration onCancel={onBack} onSave={newOrg => {
-            const fresh = getActiveSessionAccount();
-            if (!fresh?.authkey || fresh.authkey !== account.authkey) return setError("Please sign in again.");
-            const next = { ...fresh, orgs: [...(fresh.orgs ?? []), newOrg] };
-            saveAccountRecord(next); setAccount(next); onChanged(); setNotice(newOrg.company + " registered. Verification is pending.");
-          }} />}
-        </section>}
-      </>}
+      null}
     </div></main>;
-}
+}
